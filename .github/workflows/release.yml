@@ -1,12 +1,19 @@
 name: Gerar executáveis
 
+# Publica uma versão sempre que o "version" do package.json muda em main
+# (ou quando alguém cria uma tag v*). Se a versão já tem Release, não faz nada.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -14,38 +21,56 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Ler a versão
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "A versão $VERSION já foi publicada; nada a fazer."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-node@v4
+        if: steps.version.outputs.exists == 'false'
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
-      - run: npm ci
+      - name: Instalar dependências
+        if: steps.version.outputs.exists == 'false'
+        run: npm ci
 
       - name: Lint e testes
+        if: steps.version.outputs.exists == 'false'
         run: npm run check
 
       - name: Baixar binários e cliente do Neutralino
+        if: steps.version.outputs.exists == 'false'
         run: npm run setup
 
       - name: Gerar executáveis
+        if: steps.version.outputs.exists == 'false'
         run: npm run build
 
       - name: Empacotar versão para Windows
+        if: steps.version.outputs.exists == 'false'
         run: |
           mkdir -p pacote
           cp dist/revelador/revelador-win_x64.exe "pacote/Revelador de manuscritos.exe"
           cd pacote && zip -9 ../Revelador-Windows.zip "Revelador de manuscritos.exe"
 
-      - name: Guardar como artefato da execução
-        uses: actions/upload-artifact@v4
-        with:
-          name: Revelador-Windows
-          path: Revelador-Windows.zip
-
       - name: Publicar na página de versões
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.version.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Revelador de manuscritos ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: |
             Revelador-Windows.zip

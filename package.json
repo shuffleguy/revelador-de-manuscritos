@@ -5,7 +5,7 @@
   "description": "Realce, recorte, leitura e transcrição de fotos e microfilmes de documentos antigos. Funciona offline.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "setup": "neu update",
