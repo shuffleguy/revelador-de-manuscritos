@@ -1,3 +1,8 @@
+/*!
+ * Revelador de manuscritos
+ * © 2026 Lucas Vinicius de Oliveira. Todos os direitos reservados.
+ * Uso sujeito aos termos do arquivo LICENSE.
+ */
 /**
  * Raiz de composição: cria as dependências e as injeta nos componentes.
  * É o único lugar que conhece as implementações concretas.

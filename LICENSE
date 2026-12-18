@@ -1,0 +1,39 @@
+Revelador de manuscritos
+Copyright (c) 2026 Lucas Vinicius de Oliveira. Todos os direitos reservados.
+
+Este programa de computador, incluindo seu código-fonte, sua documentação,
+sua interface e seus algoritmos, é obra protegida pela Lei nº 9.609/1998
+(Lei do Software) e pela Lei nº 9.610/1998 (Lei de Direitos Autorais), além
+dos tratados internacionais de direito autoral de que o Brasil é signatário.
+
+1. USO PERMITIDO
+   Qualquer pessoa pode usar, para fins pessoais, o aplicativo nas versões
+   disponibilizadas pelo autor (o site publicado e os executáveis da página
+   de versões deste repositório), sem custo, salvo indicação em contrário.
+
+2. USOS PROIBIDOS
+   Sem autorização prévia e por escrito do autor, é proibido, no todo ou em
+   parte, por qualquer meio:
+   a) copiar, reproduzir ou armazenar o código-fonte fora do uso do aplicativo;
+   b) modificar, adaptar, traduzir ou criar obras derivadas do código-fonte;
+   c) distribuir, publicar, sublicenciar, vender, alugar ou ceder o código-fonte
+      ou versões modificadas do aplicativo;
+   d) incorporar o código-fonte, ou partes dele, em outros programas, produtos
+      ou serviços, comerciais ou não;
+   e) remover ou alterar avisos de autoria e de direitos.
+
+3. CÓDIGO VISÍVEL NÃO É CÓDIGO LIVRE
+   O fato de o código-fonte estar visível neste repositório não concede
+   nenhuma licença além do que está expresso no item 1.
+
+4. COMPONENTES DE TERCEIROS
+   As bibliotecas e fontes de terceiros incluídas neste projeto continuam
+   regidas pelas suas próprias licenças, listadas em THIRD_PARTY_NOTICES.md.
+
+5. AUSÊNCIA DE GARANTIA
+   O aplicativo é fornecido "no estado em que se encontra", sem garantia de
+   qualquer tipo. O autor não se responsabiliza por danos decorrentes do seu uso.
+
+6. AUTORIZAÇÕES
+   Pedidos de autorização para usos não previstos no item 1 devem ser feitos
+   ao autor pelo perfil https://github.com/shuffleguy.
