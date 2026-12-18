@@ -1,0 +1,25 @@
+/* Fontes embutidas (uso offline) e variáveis de design. */
+@font-face { font-family: Spectral; font-weight: 600; font-display: swap; src: url(../assets/fonts/spectral-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: "Source Sans 3"; font-weight: 400; font-display: swap; src: url(../assets/fonts/source-sans-3-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: "Source Sans 3"; font-weight: 600; font-display: swap; src: url(../assets/fonts/source-sans-3-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: "Source Sans 3"; font-weight: 700; font-display: swap; src: url(../assets/fonts/source-sans-3-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: "Pinyon Script"; font-weight: 400; src: url(../assets/fonts/pinyon-script-latin-400-normal.woff2) format('woff2'); }
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #141110);
+  --ink: light-dark(#1e1714, #efe8e4);
+  --muted: light-dark(#6d625c, #b0a59f);
+  --line: light-dark(#e5dedb, #352c28);
+  --card: light-dark(#f6f3f1, #1d1816);
+  --dark: #231a15;
+  --stage: #0f0b09;
+  --accent: #7b4dff;
+  --on-dark: #f3ece7;
+  --font-title: Spectral, Georgia, serif;
+  --font-body: "Source Sans 3", system-ui, sans-serif;
+  --radius: 10px;
+  --panel-width: 340px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revelador de manuscritos</title>
+  <meta name="description" content="Realce, recorte, leitura e transcrição de fotos e microfilmes de documentos antigos. Funciona offline.">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Revelador de manuscritos</h1>
+    <div class="topbar-actions">
+      <label class="button primary">Abrir foto<input id="open-front" type="file" accept="image/*"></label>
+      <label class="button">Página anterior (verso)<input id="open-verso" type="file" accept="image/*"></label>
+    </div>
+  </header>
+
+  <div class="app">
+    <section class="stage" id="stage" aria-label="Imagem">
+      <div class="viewport" id="viewport">
+        <div class="picture" id="picture">
+          <img id="result-image" alt="Imagem processada">
+          <img id="original-image" alt="Imagem original">
+          <span class="tag before" id="label-before">antes</span>
+          <span class="tag after" id="label-after">depois</span>
+          <div class="divider" id="divider" hidden></div>
+          <div class="ruler shade" id="ruler-above" hidden></div>
+          <div class="ruler band" id="ruler-band" hidden></div>
+          <div class="ruler shade" id="ruler-below" hidden></div>
+          <svg class="crop-overlay" id="crop-overlay" hidden preserveAspectRatio="none" aria-label="Cantos do recorte"></svg>
+          <div class="loupe" id="loupe" hidden></div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <span>Antes</span>
+        <input id="split" type="range" min="0" max="100" value="0" aria-label="Divisor antes e depois">
+        <span>Depois</span>
+        <span class="toolbar-group">
+          <button id="toggle-loupe" aria-pressed="false">Lupa</button>
+          <button id="toggle-ruler" aria-pressed="false">Régua</button>
+          <button data-zoom="1" aria-pressed="true">1×</button>
+          <button data-zoom="2" aria-pressed="false">2×</button>
+          <button data-zoom="4" aria-pressed="false">4×</button>
+        </span>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <nav class="tabs" id="tabs" role="tablist">
+        <button role="tab" data-mode="filtros">Filtros</button>
+        <button role="tab" data-mode="recorte">Recorte</button>
+        <button role="tab" data-mode="leitura">Leitura</button>
+        <button role="tab" data-mode="transcricao">Transcrição</button>
+      </nav>
+
+      <section data-panel="filtros">
+        <p class="label">Receitas</p>
+        <div class="chips" id="presets"></div>
+        <p class="label">Filtros (aplicados nesta ordem)</p>
+        <div id="filter-list"></div>
+        <div class="inline-field"><label for="resolution">Resolução</label><select id="resolution"></select></div>
+      </section>
+
+      <section data-panel="recorte" hidden>
+        <p class="tip">Arraste os quatro cantos sobre a página. A foto torta vira um retângulo reto.</p>
+        <div class="chips">
+          <button class="chip" id="crop-detect">Detectar página</button>
+          <button class="chip" id="crop-left">Só esquerda</button>
+          <button class="chip" id="crop-right">Só direita</button>
+          <button class="chip" id="crop-rotate">Girar 90°</button>
+        </div>
+        <div class="fields" id="crop-angle-box"></div>
+        <div class="chips">
+          <button class="chip" id="crop-deskew">Endireitar linhas (auto)</button>
+        </div>
+        <div class="chips">
+          <button class="chip primary" id="crop-apply">Aplicar recorte</button>
+          <button class="chip" id="crop-edit" hidden>Ajustar de novo</button>
+          <button class="chip" id="crop-reset">Sem recorte</button>
+        </div>
+      </section>
+
+      <section data-panel="leitura" hidden>
+        <div class="chips">
+          <button class="chip" id="line-up">↑ Linha anterior</button>
+          <button class="chip" id="line-down">↓ Próxima linha</button>
+        </div>
+        <div class="fields" id="reading-fields"></div>
+        <p class="tip">Arraste a faixa da régua ou use as setas do teclado. A régua para sozinha sobre cada linha detectada. Com a lupa ligada, toque e arraste sobre a imagem.</p>
+      </section>
+
+      <section data-panel="transcricao" hidden>
+        <label class="label" for="tx-source">Fonte (citação)</label>
+        <input class="text-field" id="tx-source" placeholder="Ex.: Livro de batismos n.º 3, fl. 15v. Paróquia de …">
+        <label class="label" for="tx-text">Transcrição</label>
+        <textarea class="text-field" id="tx-text" placeholder="Digite linha por linha. Enter leva a régua à próxima linha; tocar numa linha já escrita leva a imagem até ela."></textarea>
+        <div class="chips">
+          <button class="chip" id="tx-next">↓ Próxima linha</button>
+          <button class="chip" id="tx-copy">Copiar texto</button>
+          <button class="chip primary" id="tx-pdf">Exportar PDF</button>
+        </div>
+        <p class="tip">O texto fica guardado neste computador, associado ao nome do arquivo.</p>
+      </section>
+
+      <p class="status" id="status" role="status"></p>
+      <p class="tip" id="tip"></p>
+      <button class="chip" id="save-image">Salvar imagem</button>
+    </aside>
+  </div>
+
+  <!-- Cliente do Neutralino: existe só no aplicativo de computador (gerado por "npm run setup"). -->
+  <script src="lib/neutralino/neutralino.js" onerror="this.remove()"></script>
+  <script type="module" src="app/main.js"></script>
+</body>
+</html>

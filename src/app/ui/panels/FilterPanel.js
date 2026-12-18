@@ -1,0 +1,87 @@
+import { PRESETS } from '../../config/presets.js';
+import { SETTINGS } from '../../config/settings.js';
+import { byId, h, rangeField } from '../dom.js';
+
+/**
+ * Lista de filtros gerada a partir do registro: cada filtro novo aparece
+ * aqui sem mudar esta classe.
+ */
+export class FilterPanel {
+  constructor(store, controller, registry) {
+    this.store = store;
+    this.controller = controller;
+    this.registry = registry;
+    this.renderPresets();
+    this.rows = this.registry.all().map((f) => this.renderFilter(f));
+    byId('filter-list').append(...this.rows.map((r) => r.row));
+    this.renderResolution();
+    store.select(
+      (s) => ({ f: s.filters, c: s.document.isColor, d: s.diagnostics }),
+      () => this.update(),
+    );
+  }
+
+  renderPresets() {
+    const box = byId('presets');
+    for (const p of PRESETS) {
+      const b = h('button', { className: 'chip', dataset: { preset: p.id }, onclick: () => this.controller.applyPreset(p.id) }, p.label);
+      b.dataset.colorOnly = String(Boolean(p.colorOnly));
+      box.append(b);
+    }
+  }
+
+  renderFilter(filter) {
+    const toggle = h('button', { className: 'switch', 'aria-pressed': 'false', onclick: () => this.controller.toggleFilter(filter.id) }, filter.label);
+    toggle.title = filter.description;
+    const params = h('div', { className: 'params' });
+    for (const p of filter.params) params.append(this.renderParam(filter, p));
+    const info = h('p', { className: 'info' });
+    params.append(info);
+    const row = h('div', { className: 'filter' }, toggle, params);
+    return { filter, row, toggle, info };
+  }
+
+  renderParam(filter, p) {
+    const current = this.store.getState().params[filter.id][p.id];
+    if (p.type === 'select') {
+      const select = h(
+        'select',
+        { id: `p-${filter.id}-${p.id}`, onchange: (e) => this.controller.setParam(filter.id, p.id, e.target.value) },
+        ...p.options.map((o) => h('option', { value: o.value, selected: o.value === current }, o.label)),
+      );
+      return h('div', { className: 'field wide' }, h('label', { for: select.id }, p.label), select);
+    }
+    return rangeField({
+      id: `p-${filter.id}-${p.id}`,
+      label: p.label,
+      min: p.min,
+      max: p.max,
+      step: p.step,
+      value: current,
+      wide: filter.params.length === 1 || p.id === 'gamma',
+      onInput: (v) => this.controller.setParam(filter.id, p.id, v),
+    }).field;
+  }
+
+  renderResolution() {
+    const select = byId('resolution');
+    for (const r of SETTINGS.resolutions) select.append(h('option', { value: r.value, selected: r.value === SETTINGS.defaultResolution }, r.label));
+    select.addEventListener('change', () => this.controller.run(() => this.controller.setResolution(Number(select.value))));
+  }
+
+  update() {
+    const { filters, document: doc, diagnostics } = this.store.getState();
+    for (const { filter, row, toggle, info } of this.rows) {
+      const on = filters.includes(filter.id);
+      row.hidden = filter.colorOnly && !doc.isColor;
+      row.classList.toggle('on', on);
+      toggle.setAttribute('aria-pressed', String(on));
+      info.textContent = filter.id === 'verso' && diagnostics.verso ? describeAlignment(diagnostics.verso) : '';
+    }
+    for (const b of byId('presets').children) b.hidden = b.dataset.colorOnly === 'true' && !doc.isColor;
+  }
+}
+
+function describeAlignment({ scale, angle, score }) {
+  return `Alinhado: escala ${scale.toFixed(2)}, giro ${angle.toFixed(1)}°, correlação ${score.toFixed(2)}`;
+}

@@ -1,0 +1,60 @@
+/**
+ * Raiz de composição: cria as dependências e as injeta nos componentes.
+ * É o único lugar que conhece as implementações concretas.
+ */
+import { Store } from './core/Store.js';
+import { createInitialState } from './state.js';
+import { SETTINGS } from './config/settings.js';
+import { createDefaultRegistry } from './domain/filters/index.js';
+import { ProcessingClient } from './services/ProcessingClient.js';
+import { createFileSaver } from './infrastructure/save/createFileSaver.js';
+import { PdfExporter } from './infrastructure/pdf/PdfExporter.js';
+import { TranscriptionRepository } from './infrastructure/storage/TranscriptionRepository.js';
+import { initDesktopPlatform } from './infrastructure/platform/desktop.js';
+import { AppController } from './controllers/AppController.js';
+import { Viewer } from './ui/components/Viewer.js';
+import { CropOverlay } from './ui/components/CropOverlay.js';
+import { ReadingRuler } from './ui/components/ReadingRuler.js';
+import { Loupe } from './ui/components/Loupe.js';
+import { Tabs } from './ui/panels/Tabs.js';
+import { FilterPanel } from './ui/panels/FilterPanel.js';
+import { CropPanel } from './ui/panels/CropPanel.js';
+import { ReadingPanel } from './ui/panels/ReadingPanel.js';
+import { TranscriptionPanel } from './ui/panels/TranscriptionPanel.js';
+import { StatusBar } from './ui/panels/StatusBar.js';
+import { FileControls } from './ui/panels/FileControls.js';
+import { createSampleDocument } from './sample/SampleDocument.js';
+
+async function bootstrap() {
+  initDesktopPlatform();
+  const registry = createDefaultRegistry();
+  const store = new Store(createInitialState(registry.defaultParams()));
+  const controller = new AppController({
+    store,
+    registry,
+    processing: await ProcessingClient.create(),
+    fileSaver: await createFileSaver(),
+    pdfExporter: new PdfExporter(new URL('../vendor/jspdf.umd.min.js', import.meta.url).href),
+  });
+
+  const viewer = new Viewer(store, controller);
+  new CropOverlay(store, controller);
+  new ReadingRuler(store, controller, viewer);
+  new Loupe(store);
+  new Tabs(store, controller);
+  new FilterPanel(store, controller, registry);
+  new CropPanel(store, controller);
+  new ReadingPanel(store, controller);
+  new TranscriptionPanel(store, controller, TranscriptionRepository.fromBrowser(SETTINGS.storagePrefix));
+  new StatusBar(store, controller);
+  new FileControls(controller);
+
+  controller.setTip('Exemplo gerado pelo app, com texto fictício e página torta. Abra a sua foto acima.');
+  await controller.loadImage(await createSampleDocument(), 'exemplo', true);
+}
+
+bootstrap().catch((e) => {
+  const el = document.getElementById('status');
+  if (el) el.textContent = `Falha ao iniciar: ${e.message}`;
+  console.error(e);
+});

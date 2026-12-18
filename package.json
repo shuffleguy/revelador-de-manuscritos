@@ -1,0 +1,25 @@
+{
+  "name": "revelador-de-manuscritos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Realce, recorte, leitura e transcrição de fotos e microfilmes de documentos antigos. Funciona offline.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "neu update",
+    "dev": "node scripts/serve.mjs",
+    "start": "neu run",
+    "build": "neu build --release --embed-resources",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "lint": "eslint .",
+    "check": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@neutralinojs/neu": "11.8.0",
+    "eslint": "9.39.1",
+    "globals": "16.5.0"
+  }
+}

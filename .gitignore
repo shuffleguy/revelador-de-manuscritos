@@ -1,0 +1,16 @@
+# Dependências
+node_modules/
+
+# Neutralino: binários, builds e cliente (baixados por "npm run setup")
+/bin/
+/dist/
+/src/lib/neutralino/
+
+# Arquivos gerados em execução
+.storage/
+*.log
+.tmp/
+
+# Sistema
+.DS_Store
+Thumbs.db
