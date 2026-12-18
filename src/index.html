@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Revelador de manuscritos</title>
   <meta name="description" content="Realce, recorte, leitura e transcrição de fotos e microfilmes de documentos antigos. Funciona offline.">
+  <meta name="theme-color" content="#231a15">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/layout.css">
@@ -14,6 +18,7 @@
   <header class="topbar">
     <h1>Revelador de manuscritos</h1>
     <div class="topbar-actions">
+      <button class="button" id="install-app" hidden>Instalar</button>
       <label class="button primary">Abrir foto<input id="open-front" type="file" accept="image/*"></label>
       <label class="button">Página anterior (verso)<input id="open-verso" type="file" accept="image/*"></label>
     </div>

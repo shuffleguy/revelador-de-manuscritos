@@ -1,6 +1,6 @@
 # Arquitetura
 
-O Revelador é um aplicativo web sem framework, empacotado como programa de computador com o [Neutralino](https://neutralino.js.org). Todo o código fica em `src/`; o Neutralino só abre uma janela e serve essa pasta.
+O Revelador é um aplicativo web sem framework. A mesma pasta `src/` é distribuída de duas formas: como aplicativo web instalável (PWA) no GitHub Pages, com service worker para uso offline, e como programa de computador com o [Neutralino](https://neutralino.js.org), que só abre uma janela e serve essa pasta. `infrastructure/platform` detecta o ambiente.
 
 ## Camadas
 
@@ -54,7 +54,7 @@ Respostas atrasadas são descartadas por número de sequência: só a última re
 
 | Padrão | Onde | Para quê |
 |---|---|---|
-| **Strategy** | `domain/filters/strategies/*`, `infrastructure/save/*` | Cada filtro e cada forma de salvar é intercambiável atrás do mesmo contrato. |
+| **Strategy** | `domain/filters/strategies/*`, `infrastructure/save/*` (Neutralino, Claude, File System Access, download do navegador) | Cada filtro e cada forma de salvar é intercambiável atrás do mesmo contrato. |
 | **Registry** | `FilterRegistry` | Filtros novos entram sem mudar o pipeline nem a interface (aberto/fechado). |
 | **Factory** | `createDefaultRegistry`, `createFileSaver` | Ponto único que decide as implementações concretas. |
 | **Pipeline** | `FilterPipeline` | Aplica os filtros em ordem e adapta cor/cinza entre eles. |

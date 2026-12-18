@@ -2,6 +2,13 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] — 2026-12-18
+
+### Adicionado
+- Versão web instalável (PWA) publicada no GitHub Pages: instala pelo Edge ou Chrome, abre em janela própria e funciona offline, sem executável.
+- Botão **Instalar** no topo quando o navegador permite instalar o app.
+- Janela "Salvar como" do sistema no Edge e no Chrome para imagens e PDFs.
+
 ## [1.0.0] — 2026-12-18
 
 ### Adicionado

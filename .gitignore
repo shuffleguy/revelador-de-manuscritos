@@ -6,6 +6,9 @@ node_modules/
 /dist/
 /src/lib/neutralino/
 
+# Gerado na publicação (scripts/precache.mjs)
+/src/precache.js
+
 # Arquivos gerados em execução
 .storage/
 *.log

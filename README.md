@@ -1,5 +1,6 @@
 # Revelador de manuscritos
 
+[![Versão web](https://github.com/shuffleguy/revelador-de-manuscritos/actions/workflows/pages.yml/badge.svg)](https://shuffleguy.github.io/revelador-de-manuscritos/)
 [![Verificação](https://github.com/shuffleguy/revelador-de-manuscritos/actions/workflows/ci.yml/badge.svg)](https://github.com/shuffleguy/revelador-de-manuscritos/actions/workflows/ci.yml)
 
 Programa para ler fotos e microfilmes de documentos antigos, como assentos paroquiais. Funciona **offline**: nenhuma imagem sai do computador.
@@ -9,18 +10,24 @@ Programa para ler fotos e microfilmes de documentos antigos, como assentos paroq
 - **Leitura:** régua que para sobre cada linha de texto e lupa.
 - **Transcrição:** texto ao lado da imagem, com a régua acompanhando cada linha; exporta PDF com a imagem tratada e a transcrição.
 
-## Usar no Windows
+## Usar e instalar (recomendado)
 
-1. Na página **[Releases](https://github.com/shuffleguy/revelador-de-manuscritos/releases)**, baixe `Revelador-Windows.zip`.
-2. Descompacte e abra `Revelador de manuscritos.exe`. Não há instalação.
+1. Abra **https://shuffleguy.github.io/revelador-de-manuscritos/** no Edge ou no Chrome.
+2. Clique em **Instalar** (no topo do app ou no ícone de instalação da barra de endereço).
 
-Na primeira vez, o Windows pode mostrar "O Windows protegeu o computador", porque o executável não tem assinatura digital: clique em **Mais informações → Executar assim mesmo**. O programa usa o Microsoft Edge WebView2, que já vem no Windows 10 e 11 atualizados; se a janela não abrir, instale o [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Pronto: o Revelador ganha ícone no menu Iniciar e na área de trabalho, abre em janela própria e funciona **sem internet**. Para desinstalar, use **Configurações → Aplicativos** como em qualquer programa. Não há executável para baixar, então o Controle Inteligente de Aplicativos e o SmartScreen não interferem. As atualizações chegam sozinhas na próxima vez que o app abrir com internet.
+
+## Executável para Windows (alternativa)
+
+A página **[Releases](https://github.com/shuffleguy/revelador-de-manuscritos/releases/latest)** também traz `Revelador-Windows.zip`, um `.exe` que abre sem instalação. Ele ainda não tem assinatura digital: em computadores com o Controle Inteligente de Aplicativos ligado, o Windows bloqueia a execução; nos demais, aparece o aviso "O Windows protegeu o computador" (**Mais informações → Executar assim mesmo**).
 
 ## Estrutura
 
 ```
 src/
   index.html                 casca da página
+  manifest.webmanifest       dados do app instalável (nome, ícones, cores)
+  sw.js                      service worker: uso offline e atualização
   styles/                    tokens, base, layout e componentes
   assets/                    fontes e ícone (uso offline)
   vendor/                    bibliotecas de terceiros (jsPDF)
@@ -43,7 +50,7 @@ src/
     ui/                      componentes e painéis
     sample/                  imagem de exemplo
 tests/unit/                  testes (node --test)
-scripts/                     servidor de desenvolvimento
+scripts/                     servidor de desenvolvimento e lista de arquivos offline
 docs/                        arquitetura e desenvolvimento
 ```
 

@@ -11,6 +11,7 @@ import { createFileSaver } from './infrastructure/save/createFileSaver.js';
 import { PdfExporter } from './infrastructure/pdf/PdfExporter.js';
 import { TranscriptionRepository } from './infrastructure/storage/TranscriptionRepository.js';
 import { initDesktopPlatform } from './infrastructure/platform/desktop.js';
+import { InstallPrompt, registerServiceWorker } from './infrastructure/platform/pwa.js';
 import { AppController } from './controllers/AppController.js';
 import { Viewer } from './ui/components/Viewer.js';
 import { CropOverlay } from './ui/components/CropOverlay.js';
@@ -23,10 +24,14 @@ import { ReadingPanel } from './ui/panels/ReadingPanel.js';
 import { TranscriptionPanel } from './ui/panels/TranscriptionPanel.js';
 import { StatusBar } from './ui/panels/StatusBar.js';
 import { FileControls } from './ui/panels/FileControls.js';
+import { InstallButton } from './ui/panels/InstallButton.js';
 import { createSampleDocument } from './sample/SampleDocument.js';
 
+const installPrompt = new InstallPrompt();
+
 async function bootstrap() {
-  initDesktopPlatform();
+  const platform = initDesktopPlatform();
+  registerServiceWorker(platform);
   const registry = createDefaultRegistry();
   const store = new Store(createInitialState(registry.defaultParams()));
   const controller = new AppController({
@@ -48,6 +53,7 @@ async function bootstrap() {
   new TranscriptionPanel(store, controller, TranscriptionRepository.fromBrowser(SETTINGS.storagePrefix));
   new StatusBar(store, controller);
   new FileControls(controller);
+  new InstallButton(installPrompt, controller);
 
   controller.setTip('Exemplo gerado pelo app, com texto fictício e página torta. Abra a sua foto acima.');
   await controller.loadImage(await createSampleDocument(), 'exemplo', true);
