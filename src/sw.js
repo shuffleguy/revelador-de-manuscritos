@@ -10,6 +10,8 @@ try {
 }
 
 const CACHE = `revelador-${self.PRECACHE.version}`;
+/** Sem lista gerada (desenvolvimento): sempre busca da rede primeiro, para não servir arquivos velhos. */
+const NETWORK_FIRST = self.PRECACHE.version === 'dev';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -44,13 +46,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
-      const cached = await cache.match(request, { ignoreSearch: true });
+      const cached = NETWORK_FIRST ? null : await cache.match(request, { ignoreSearch: true });
       if (cached) return cached;
       try {
         const response = await fetch(request);
         if (response.ok) cache.put(request, response.clone());
         return response;
       } catch (error) {
+        const fallback = await cache.match(request, { ignoreSearch: true });
+        if (fallback) return fallback;
         if (request.mode === 'navigate') {
           const page = (await cache.match('index.html')) || (await cache.match('./'));
           if (page) return page;

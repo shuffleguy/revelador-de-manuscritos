@@ -37,8 +37,13 @@ export class ProcessingClient {
     return this.transport('loadDocument', { width, height, rgba }, [rgba.buffer]);
   }
 
-  loadVerso(gray) {
-    return this.transport('loadVerso', { gray }, [gray.buffer]);
+  /** @param {'previous'|'next'} side */
+  loadBacking(side, gray) {
+    return this.transport('loadBacking', { side, gray }, [gray.buffer]);
+  }
+
+  removeBacking(side) {
+    return this.transport('removeBacking', { side }, []);
   }
 
   process(request) {
@@ -83,7 +88,8 @@ function workerTransport(worker) {
 function inlineTransport(session) {
   const call = {
     loadDocument: (p) => session.loadDocument(p.width, p.height, p.rgba),
-    loadVerso: (p) => session.loadVerso(p.gray),
+    loadBacking: (p) => session.loadBacking(p.side, p.gray),
+    removeBacking: (p) => session.removeBacking(p.side),
     process: (p) => session.process(p),
     renderOriginal: (p) => session.renderOriginal(p.geometry),
     detectPages: () => session.detectPages(),

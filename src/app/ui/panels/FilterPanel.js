@@ -76,12 +76,22 @@ export class FilterPanel {
       row.hidden = filter.colorOnly && !doc.isColor;
       row.classList.toggle('on', on);
       toggle.setAttribute('aria-pressed', String(on));
-      info.textContent = filter.id === 'verso' && diagnostics.verso ? describeAlignment(diagnostics.verso) : '';
+      info.textContent = filter.id === 'verso' && diagnostics.backing ? describeBackings(diagnostics.backing) : '';
     }
     for (const b of byId('presets').children) b.hidden = b.dataset.colorOnly === 'true' && !doc.isColor;
   }
 }
 
-function describeAlignment({ scale, angle, score }) {
-  return `Alinhado: escala ${scale.toFixed(2)}, giro ${angle.toFixed(1)}°, correlação ${score.toFixed(2)}`;
+const SIDE_NAMES = { previous: 'Anterior', next: 'Seguinte' };
+
+/** Resumo do alinhamento de cada vizinha, para a linha de informação do filtro. */
+export function describeBackings(backing) {
+  return Object.entries(backing)
+    .map(([side, t]) => `${SIDE_NAMES[side]}: ${describeTransform(t)}`)
+    .join(' · ');
+}
+
+export function describeTransform({ mode, scale, angle, score }) {
+  const base = `escala ${scale.toFixed(3)}, giro ${angle.toFixed(1)}°`;
+  return mode === 'auto' ? `${base}, correlação ${score.toFixed(2)}` : `manual, ${base}`;
 }

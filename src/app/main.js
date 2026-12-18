@@ -20,6 +20,7 @@ import { Loupe } from './ui/components/Loupe.js';
 import { Tabs } from './ui/panels/Tabs.js';
 import { FilterPanel } from './ui/panels/FilterPanel.js';
 import { CropPanel } from './ui/panels/CropPanel.js';
+import { VersoPanel } from './ui/panels/VersoPanel.js';
 import { ReadingPanel } from './ui/panels/ReadingPanel.js';
 import { TranscriptionPanel } from './ui/panels/TranscriptionPanel.js';
 import { StatusBar } from './ui/panels/StatusBar.js';
@@ -48,6 +49,7 @@ async function bootstrap() {
   new Loupe(store);
   new Tabs(store, controller);
   new FilterPanel(store, controller, registry);
+  new VersoPanel(store, controller);
   new CropPanel(store, controller);
   new ReadingPanel(store, controller);
   new TranscriptionPanel(store, controller, TranscriptionRepository.fromBrowser(SETTINGS.storagePrefix));

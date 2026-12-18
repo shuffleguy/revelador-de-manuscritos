@@ -4,14 +4,18 @@ import { SETTINGS } from './config/settings.js';
 export function createInitialState(defaultParams) {
   return {
     document: { name: '', width: 0, height: 0, isColor: false, loaded: false, isSample: false },
-    hasVerso: false,
+    backing: {
+      previous: createBackingState(),
+      next: createBackingState(),
+      ghost: false,
+    },
     resolution: SETTINGS.defaultResolution,
     filters: ['fundo', 'corfalsa'],
     params: defaultParams,
     mode: 'filtros',
     crop: { applied: null, draft: null, editing: false },
-    view: { zoom: 1, split: 0 },
-    output: { width: 0, height: 0, lines: [], url: '' },
+    view: { zoom: 1, split: 0, ghostOpacity: 0.6 },
+    output: { width: 0, height: 0, lines: [], url: '', ghostUrl: '' },
     original: { url: '' },
     reading: {
       rulerOn: false,
@@ -25,3 +29,11 @@ export function createInitialState(defaultParams) {
     status: { busy: false, message: '', tip: '' },
   };
 }
+
+/** Estado de uma página vizinha (anterior ou seguinte) e do seu ajuste. */
+export function createBackingState() {
+  return { loaded: false, name: '', mode: 'auto', dx: 0, dy: 0, scale: 1, angle: 0 };
+}
+
+/** Há pelo menos uma página vizinha aberta? */
+export const hasBacking = (state) => state.backing.previous.loaded || state.backing.next.loaded;

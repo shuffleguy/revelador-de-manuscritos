@@ -85,7 +85,7 @@ A interface (interruptor, controles deslizantes, descrição) é gerada sozinha.
 | Contraste local | CLAHE com interpolação bilinear entre regiões. |
 | Preto e branco | Sauvola com imagens integrais. |
 | Cor falsa | Estiramento de decorrelação em YCbCr (autovetores por Jacobi). |
-| Tirar o verso | Correlação cruzada normalizada em três escalas (1/16, 1/4, 1/2), campo de deslocamento por blocos com mediana, subtração ponderada pela confiança local. |
+| Tirar o verso | A foto anterior e a seguinte são espelhadas; a anterior age só à esquerda da dobra e a seguinte só à direita (`BackingPageAligner`). Cada uma é alinhada por correlação cruzada normalizada em três escalas (1/16, 1/4, 1/2) com campo de deslocamento por blocos, ou à mão. A tinta medida é subtraída, ponderada pela confiança local; a mesma tinta gera a sombra colorida que aparece sobre a página. |
 | Detectar página | Limiar de Otsu, componentes conexos e cantos extremos. |
 | Recorte | Homografia de quatro pontos com giro fino. |
 | Endireitar linhas | Perfil de projeção: o ângulo certo maximiza a variância das somas por linha. |

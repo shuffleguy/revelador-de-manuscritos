@@ -18,7 +18,8 @@
 /* Visor */
 .picture { position: relative; width: 100%; margin: 0 auto; }
 .picture img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
-#original-image { position: absolute; inset: 0; }
+#original-image, #ghost-image { position: absolute; inset: 0; }
+#ghost-image { mix-blend-mode: multiply; pointer-events: none; }
 .picture.loupe-on { touch-action: none; cursor: crosshair; }
 .divider { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; }
 .tag {
@@ -98,3 +99,19 @@
   padding: 8px 10px; font-size: 16px;
 }
 textarea.text-field { min-height: 220px; resize: vertical; line-height: 1.5; }
+
+/* Páginas vizinhas */
+.backing { border-top: 1px solid var(--line); padding: 8px 0 4px; }
+.backing h3 { font-size: 16px; margin: 4px 0 2px; }
+.backing h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 4px; }
+.backing .file-name { font-size: 13px; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
+.backing .chip input { display: none; }
+.backing .chip { display: inline-flex; align-items: center; }
+.backing-ghost { border-top: 1px solid var(--line); padding-top: 4px; }
+.backing-ghost .switch[aria-pressed="true"]::before {
+  background-color: var(--accent);
+  background-image: radial-gradient(circle at 24px 10px, #fff 7px, transparent 7.5px);
+}
+.mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.mark.previous { background: #e0303a; }
+.mark.next { background: #2f6fe0; }

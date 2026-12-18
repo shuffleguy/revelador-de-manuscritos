@@ -6,13 +6,19 @@ import { warpPerspective } from '../domain/geometry/PerspectiveWarp.js';
 import { PageDetector } from '../domain/geometry/PageDetector.js';
 import { DeskewEstimator } from '../domain/geometry/DeskewEstimator.js';
 import { LineDetector } from '../domain/reading/LineDetector.js';
-import { VersoAligner } from '../domain/alignment/VersoAligner.js';
+import { BackingPageAligner } from '../domain/alignment/BackingPageAligner.js';
 import { FilterPipeline, createDefaultRegistry } from '../domain/filters/index.js';
 
 /**
  * @typedef {{corners: number[][], angle?: number}} GeometryDTO
  * @typedef {{width:number,height:number,rgba:Uint8ClampedArray}} Frame
+ * @typedef {'previous'|'next'} Side página anterior (atrás do lado esquerdo) ou seguinte (atrás do lado direito)
  */
+
+export const SIDES = Object.freeze(['previous', 'next']);
+
+/** Cor da sombra de cada vizinha: quanto cada canal escurece por unidade de tinta. */
+const GHOST_TINT = Object.freeze({ previous: [0, 1.7, 1.7], next: [1.7, 1.2, 0] });
 
 /**
  * Estado e casos de uso do processamento de uma imagem (camada de aplicação).
@@ -31,8 +37,10 @@ export class ProcessingSession {
     this.source = null;
     /** @type {Float32Array|null} */
     this.gray = null;
-    /** @type {VersoAligner|null} */
-    this.verso = null;
+    /** @type {Record<Side, BackingPageAligner|null>} */
+    this.backings = { previous: null, next: null };
+    /** Posição da dobra entre as duas páginas da foto principal. */
+    this.split = 0;
   }
 
   /**
@@ -44,30 +52,95 @@ export class ProcessingSession {
     const rgb = Raster.fromRGBA(width, height, rgba);
     this.source = isEffectivelyGray(rgb) ? toGrayRaster(rgb) : rgb;
     this.gray = toGrayRaster(this.source).gray;
-    this.verso = null;
-    return { width, height, isColor: this.source.isColor };
+    this.backings = { previous: null, next: null };
+    this.split = this.findFold();
+    return { width, height, isColor: this.source.isColor, split: this.split };
   }
 
-  /** @param {Float32Array} mirroredGray página anterior já espelhada, no mesmo tamanho */
-  loadVerso(mirroredGray) {
-    this.requireDocument();
-    if (mirroredGray.length !== this.gray.length) throw new RangeError('Página anterior com tamanho diferente');
-    this.verso = new VersoAligner(this.gray, mirroredGray, this.source.width, this.source.height);
-    return { hasVerso: true };
+  /** Dobra do livro: entre as duas páginas detectadas, ou o meio da foto. */
+  findFold() {
+    const { width, height } = this.source;
+    const pages = this.pageDetector.detectPages(this.gray, width, height);
+    if (pages.length < 2) return Math.round(width / 2);
+    const [left, right] = [pages[0].corners, pages[pages.length - 1].corners];
+    const leftEdge = Math.max(left[1][0], left[2][0]);
+    const rightEdge = Math.min(right[0][0], right[3][0]);
+    return Math.round((leftEdge + rightEdge) / 2);
   }
 
   /**
-   * @param {{filters: string[], params: Record<string, Record<string, number|string>>, geometry: GeometryDTO|null}} request
-   * @returns {Frame & {lines:number[], diagnostics:Record<string,unknown>}}
+   * @param {Side} side
+   * @param {Float32Array} mirroredGray foto vizinha já espelhada, no mesmo tamanho
    */
-  process({ filters, params, geometry }) {
+  loadBacking(side, mirroredGray) {
     this.requireDocument();
-    const { raster, diagnostics } = this.pipeline.run(this.source, filters, params, { verso: this.verso });
-    const output = geometry ? warpPerspective(raster, toGeometry(geometry)) : raster;
+    if (!SIDES.includes(side)) throw new RangeError(`Lado desconhecido: ${side}`);
+    if (mirroredGray.length !== this.gray.length) throw new RangeError('Página vizinha com tamanho diferente');
+    const { width, height } = this.source;
+    const range = side === 'previous' ? { xFrom: 0, xTo: this.split } : { xFrom: this.split, xTo: width };
+    this.backings[side] = new BackingPageAligner(this.gray, mirroredGray, width, height, range);
+    return { side, split: this.split };
+  }
+
+  /** @param {Side} side */
+  removeBacking(side) {
+    this.backings[side] = null;
+    return { side };
+  }
+
+  /**
+   * @param {object} request
+   * @param {string[]} request.filters
+   * @param {Record<string, Record<string, number|string>>} request.params
+   * @param {GeometryDTO|null} request.geometry
+   * @param {Partial<Record<Side, object>>} [request.backing] ajuste de cada vizinha
+   * @param {boolean} [request.ghost] devolver também a sombra das vizinhas
+   * @returns {Frame & {lines:number[], diagnostics:Record<string,unknown>, ghost: Frame|null}}
+   */
+  process({ filters, params, geometry, backing = {}, ghost = false }) {
+    this.requireDocument();
+    const needsBackings = filters.includes('verso') || ghost;
+    const resolved = needsBackings ? this.resolveBackings(backing) : [];
+    const { raster, diagnostics } = this.pipeline.run(this.source, filters, params, { backings: resolved.map((r) => r.result) });
+    if (resolved.length) diagnostics.backing = Object.fromEntries(resolved.map((r) => [r.side, r.result.transform]));
+    const geo = geometry ? toGeometry(geometry) : null;
+    const output = geo ? warpPerspective(raster, geo) : raster;
     const lines = this.lineDetector.detect(toGrayRaster(output).gray, output.width, output.height, {
       inverted: filters.includes('negativo'),
     });
-    return { width: output.width, height: output.height, rgba: rasterToRGBA(output), lines, diagnostics };
+    return {
+      width: output.width,
+      height: output.height,
+      rgba: rasterToRGBA(output),
+      lines,
+      diagnostics,
+      ghost: ghost && resolved.length ? this.renderGhost(resolved, geo) : null,
+    };
+  }
+
+  /** Alinha (ou reaproveita o alinhamento de) cada vizinha carregada. */
+  resolveBackings(adjustments) {
+    return SIDES.filter((side) => this.backings[side]).map((side) => ({
+      side,
+      result: this.backings[side].resolve(adjustments[side] || {}),
+    }));
+  }
+
+  /** Sombra das vizinhas: branco onde não há tinta, vermelho (anterior) e azul (seguinte). */
+  renderGhost(resolved, geometry) {
+    const { width, height } = this.source;
+    const channels = [0, 1, 2].map(() => new Float32Array(width * height).fill(255));
+    for (const { side, result } of resolved) {
+      const tint = GHOST_TINT[side];
+      for (let i = 0; i < result.ink.length; i++) {
+        const v = result.ink[i];
+        if (!v) continue;
+        for (let k = 0; k < 3; k++) channels[k][i] -= tint[k] * v;
+      }
+    }
+    const raster = new Raster(width, height, channels);
+    const out = geometry ? warpPerspective(raster, geometry) : raster;
+    return { width: out.width, height: out.height, rgba: rasterToRGBA(out) };
   }
 
   /** @param {GeometryDTO|null} geometry */

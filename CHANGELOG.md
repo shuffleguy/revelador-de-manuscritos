@@ -2,6 +2,16 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] — 2026-12-18
+
+### Adicionado
+- Páginas vizinhas dos dois lados: a foto **anterior** vai espelhada atrás da página esquerda e a **seguinte** atrás da página direita, cada uma alinhada só no seu lado da dobra.
+- Aba **Verso** com alinhamento automático (com ajuste fino) ou manual (mover, escala e giro) para cada lado.
+- **Sombra** das vizinhas sobre a página (vermelho para a anterior, azul para a seguinte), com intensidade ajustável, para conferir o alinhamento.
+
+### Alterado
+- O botão "Página anterior (verso)" virou dois botões: "Página anterior" e "Página seguinte".
+
 ## [1.1.0] — 2026-12-18
 
 ### Adicionado

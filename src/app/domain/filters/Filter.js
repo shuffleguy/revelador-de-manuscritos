@@ -4,7 +4,7 @@
  * @typedef {RangeParam|SelectParam} FilterParam
  *
  * @typedef {object} FilterContext
- * @property {import('../alignment/VersoAligner.js').VersoAligner|null} verso alinhador da página anterior, se houver
+ * @property {{ink: Float32Array, confidence: Float32Array}[]} [backings] tinta já alinhada das páginas vizinhas
  * @property {Record<string, unknown>} diagnostics informações devolvidas à interface
  */
 

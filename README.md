@@ -5,7 +5,7 @@
 
 Programa para ler fotos e microfilmes de documentos antigos, como assentos paroquiais. Funciona **offline**: nenhuma imagem sai do computador.
 
-- **Filtros combináveis:** tirar a tinta do verso (com alinhamento automático da página anterior), remover fundo, tirar borrões e manchas, nitidez, contraste local, níveis, preto e branco, negativo e cor falsa.
+- **Filtros combináveis:** tirar a tinta que atravessa o papel usando a página anterior (atrás da página esquerda) e a seguinte (atrás da direita), alinhadas sozinhas, com sombra para conferir e ajuste manual; remover fundo, tirar borrões e manchas, nitidez, contraste local, níveis, preto e branco, negativo e cor falsa.
 - **Recorte:** detecta a página (ou cada página de um livro aberto), corrige a perspectiva e endireita as linhas.
 - **Leitura:** régua que para sobre cada linha de texto e lupa.
 - **Transcrição:** texto ao lado da imagem, com a régua acompanhando cada linha; exporta PDF com a imagem tratada e a transcrição.
@@ -40,7 +40,7 @@ src/
       imaging/               Raster e algoritmos de imagem
       filters/               contrato, estratégias, registro, pipeline
       geometry/              recorte, homografia, página, inclinação
-      alignment/             alinhamento da página anterior
+      alignment/             alinhamento das páginas anterior e seguinte
       reading/               detecção de linhas
       transcription/         âncoras de linha
     services/                sessão de processamento, cliente do Worker, leitura de imagens

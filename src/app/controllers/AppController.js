@@ -5,6 +5,11 @@ import { FilterSelection } from '../domain/filters/FilterSelection.js';
 import { Quad } from '../domain/geometry/Quad.js';
 import { neighborLine, typicalLineSpacing } from '../domain/reading/LineDetector.js';
 import { ImageLoader, frameToBlob } from '../services/ImageLoader.js';
+import { createBackingState, hasBacking } from '../state.js';
+
+/** Lados das páginas vizinhas. */
+const SIDES = ['previous', 'next'];
+const SIDE_LABEL = { previous: 'página anterior', next: 'página seguinte' };
 
 /**
  * Coordena casos de uso da interface (padrão Mediator / Controller).
@@ -23,7 +28,10 @@ export class AppController {
   constructor({ store, processing, registry, fileSaver, pdfExporter }) {
     Object.assign(this, { store, processing, registry, fileSaver, pdfExporter });
     this.sourceImage = null;
-    this.versoImage = null;
+    /** Fotos das páginas vizinhas, guardadas para recarregar quando a resolução muda. */
+    this.backingImages = { previous: null, next: null };
+    /** Lados já alinhados (o primeiro alinhamento demora; os ajustes seguintes, não). */
+    this.alignedSides = new Set();
     this.lastResult = null;
     this.sequence = 0;
     this.originalKey = '';
@@ -38,7 +46,16 @@ export class AppController {
   /** Reprocessa quando muda algo que afeta a imagem. */
   watchProcessingInputs() {
     this.store.select(
-      (s) => ({ f: s.filters, p: s.params, a: s.crop.applied, e: s.crop.editing, d: s.document, v: s.hasVerso }),
+      (s) => ({
+        f: s.filters,
+        p: s.params,
+        a: s.crop.applied,
+        e: s.crop.editing,
+        d: s.document,
+        bp: s.backing.previous,
+        bn: s.backing.next,
+        g: s.backing.ghost,
+      }),
       () => this.scheduleProcess(),
       { immediate: false },
     );
@@ -53,40 +70,82 @@ export class AppController {
   }
 
   /** @param {CanvasImageSource & {width:number,height:number}} image */
-  async loadImage(image, name, isSample, keepVerso = false) {
+  async loadImage(image, name, isSample, keepBackings = false) {
     this.setStatus({ busy: true, message: 'Carregando imagem…', tip: isSample ? this.state.status.tip : '' });
     this.sourceImage = image;
-    this.alignedOnce = false;
-    if (!keepVerso) this.versoImage = null;
+    this.alignedSides.clear();
+    if (!keepBackings) this.backingImages = { previous: null, next: null };
     const { width, height, rgba } = ImageLoader.toRGBA(image, this.state.resolution);
     const info = await this.processing.loadDocument(width, height, rgba);
-    if (this.versoImage) await this.processing.loadVerso(ImageLoader.toMirroredGray(this.versoImage, width, height));
+    for (const side of SIDES) {
+      const img = this.backingImages[side];
+      if (img) await this.processing.loadBacking(side, ImageLoader.toMirroredGray(img, width, height));
+    }
     const selection = new FilterSelection(this.registry, this.state.filters).without((f) => f.colorOnly && !info.isColor);
     this.originalKey = '';
+    const backing = keepBackings ? this.state.backing : { ...this.state.backing, previous: createBackingState(), next: createBackingState() };
     this.store.setState({
       document: { name, width, height, isColor: info.isColor, loaded: true, isSample },
-      hasVerso: Boolean(this.versoImage),
+      backing,
       filters: selection.toArray(),
       crop: { applied: null, draft: null, editing: false },
-      output: { width: 0, height: 0, lines: [], url: this.state.output.url },
+      output: { width: 0, height: 0, lines: [], url: this.state.output.url, ghostUrl: '' },
     });
     if (this.state.mode === 'recorte') await this.startCropEditing();
   }
 
-  /** @param {File} file */
-  async openVerso(file) {
+  // ---------- páginas vizinhas ----------
+
+  /**
+   * Abre a foto anterior (vai atrás do lado esquerdo) ou a seguinte (atrás do lado direito).
+   * @param {'previous'|'next'} side
+   * @param {File} file
+   */
+  async openBacking(side, file) {
     if (!this.state.document.loaded) return;
-    this.versoImage = await ImageLoader.fromFile(file);
-    this.alignedOnce = false;
+    const image = await ImageLoader.fromFile(file);
     const { width, height } = this.state.document;
-    this.setStatus({ busy: true, message: 'Preparando a página anterior…' });
-    await this.processing.loadVerso(ImageLoader.toMirroredGray(this.versoImage, width, height));
+    this.setStatus({ busy: true, message: `Preparando a ${SIDE_LABEL[side]}…` });
+    await this.processing.loadBacking(side, ImageLoader.toMirroredGray(image, width, height));
+    this.backingImages[side] = image;
+    this.alignedSides.delete(side);
     const filters = new FilterSelection(this.registry, this.state.filters);
     this.store.setState({
-      hasVerso: true,
+      backing: { [side]: { ...createBackingState(), loaded: true, name: file.name } },
       filters: (filters.has('verso') ? filters : filters.toggle('verso')).toArray(),
     });
     this.setTip(this.registry.get('verso').description);
+  }
+
+  async removeBacking(side) {
+    await this.processing.removeBacking(side);
+    this.backingImages[side] = null;
+    this.alignedSides.delete(side);
+    this.store.setState({ backing: { [side]: createBackingState() } });
+  }
+
+  /** Muda o modo ou o ajuste de uma vizinha (deslocamento, escala, giro). */
+  setBacking(side, patch) {
+    this.store.setState({ backing: { [side]: { ...this.state.backing[side], ...patch } } });
+  }
+
+  resetBackingAdjust(side) {
+    const { loaded, name, mode } = this.state.backing[side];
+    this.store.setState({ backing: { [side]: { ...createBackingState(), loaded, name, mode } } });
+  }
+
+  setGhost(on) {
+    this.store.setState({ backing: { ghost: on } });
+  }
+
+  /** Ajustes das vizinhas abertas, no formato que o processamento espera. */
+  backingRequest() {
+    const out = {};
+    for (const side of SIDES) {
+      const b = this.state.backing[side];
+      if (b.loaded) out[side] = { mode: b.mode, dx: b.dx, dy: b.dy, scale: b.scale, angle: b.angle };
+    }
+    return out;
   }
 
   async setResolution(value) {
@@ -115,9 +174,10 @@ export class AppController {
   applyPreset(id) {
     const preset = PRESETS.find((p) => p.id === id);
     if (!preset) return;
-    const filters = preset.filters.filter((f) => f !== 'verso' || this.state.hasVerso);
+    const withBacking = hasBacking(this.state);
+    const filters = preset.filters.filter((f) => f !== 'verso' || withBacking);
     this.store.setState({ filters });
-    this.setTip(preset.filters.includes('verso') && !this.state.hasVerso ? 'Abra a página anterior para incluir a remoção do verso.' : '');
+    this.setTip(preset.filters.includes('verso') && !withBacking ? 'Abra a página anterior ou a seguinte (aba Verso) para incluir a remoção do verso.' : '');
   }
 
   // ---------- processamento ----------
@@ -127,26 +187,36 @@ export class AppController {
     if (!s.document.loaded) return;
     const seq = ++this.sequence;
     const geometry = s.crop.editing ? null : s.crop.applied;
-    const needsAlignment = s.filters.includes('verso') && s.hasVerso && !this.alignedOnce;
-    this.setStatus({ busy: true, message: needsAlignment ? 'Alinhando a página anterior…' : 'Processando…' });
+    const usesBacking = s.filters.includes('verso') || s.backing.ghost;
+    const pending = SIDES.filter((side) => s.backing[side].loaded && s.backing[side].mode === 'auto' && !this.alignedSides.has(side));
+    this.setStatus({ busy: true, message: usesBacking && pending.length ? 'Alinhando as páginas vizinhas…' : 'Processando…' });
     const t0 = performance.now();
     try {
-      const result = await this.processing.process({ filters: s.filters, params: s.params, geometry });
+      const result = await this.processing.process({
+        filters: s.filters,
+        params: s.params,
+        geometry,
+        backing: this.backingRequest(),
+        ghost: s.backing.ghost && hasBacking(s),
+      });
       if (seq !== this.sequence) return;
-      if (s.filters.includes('verso') && s.hasVerso) this.alignedOnce = true;
+      if (usesBacking) pending.forEach((side) => this.alignedSides.add(side));
+      const ghostUrl = result.ghost ? URL.createObjectURL(await frameToBlob(result.ghost, SETTINGS.jpegQuality)) : '';
+      const prevGhost = this.state.output.ghostUrl;
+      if (prevGhost) setTimeout(() => URL.revokeObjectURL(prevGhost), 1000);
       const blob = await frameToBlob(result, SETTINGS.jpegQuality);
       this.lastResult = { blob, width: result.width, height: result.height };
       const prevUrl = this.state.output.url;
       const sizeChanged = result.width !== this.state.output.width || result.height !== this.state.output.height;
       this.store.setState({
-        output: { width: result.width, height: result.height, lines: result.lines, url: URL.createObjectURL(blob) },
+        output: { width: result.width, height: result.height, lines: result.lines, url: URL.createObjectURL(blob), ghostUrl },
         reading: sizeChanged ? { rulerY: result.lines[0] ?? result.height * 0.1 } : {},
       });
       this.store.replace('diagnostics', result.diagnostics);
       if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 1000);
       await this.refreshOriginal(geometry);
       const ms = performance.now() - t0;
-      const extra = result.diagnostics.needsVerso ? ' · abra a página anterior para tirar o verso' : '';
+      const extra = result.diagnostics.needsVerso ? ' · abra a página anterior ou a seguinte (aba Verso)' : '';
       this.setStatus({ busy: false, message: `${result.width} × ${result.height} px · ${formatMs(ms)}${extra}` });
     } catch (e) {
       if (seq === this.sequence) this.setStatus({ busy: false, message: `Não foi possível processar: ${e.message}` });
