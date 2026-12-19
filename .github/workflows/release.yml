@@ -64,6 +64,17 @@ jobs:
           cp dist/revelio/revelio-win_x64.exe "pacote/Revelio.exe"
           cd pacote && zip -9 ../Revelio-Windows.zip "Revelio.exe"
 
+      - name: Separar as anotações desta versão no CHANGELOG
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          VERSION="${{ steps.version.outputs.tag }}"
+          awk -v v="${VERSION#v}" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            /^## \[/ { on = 0 }
+            on { print }
+          ' CHANGELOG.md > notas.md
+          echo "Anotações encontradas:"; cat notas.md
+
       - name: Publicar na página de versões
         if: steps.version.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
@@ -71,6 +82,7 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Revelio — Revelador de manuscritos ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
+          body_path: notas.md
           generate_release_notes: true
           files: |
             Revelio-Windows.zip
