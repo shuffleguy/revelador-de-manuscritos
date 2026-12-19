@@ -25,7 +25,7 @@ export const SETTINGS = Object.freeze({
     /** Nome completo do recebedor, citado no aviso de doação. */
     receiverLegalName: 'Lucas Vinicius de Oliveira',
     /** Onde pedir ajuda em caso de doação por engano. Vazio omite o link. */
-    contactUrl: 'https://github.com/shuffleguy/revelio/issues',
+    contactUrl: 'https://github.com/shuffleguy/revelador-de-manuscritos/issues',
     city: 'Florianopolis',
     /** Link opcional para quem está fora do Brasil (Ko-fi, Buy Me a Coffee). Vazio esconde o botão. */
     internationalUrl: '',

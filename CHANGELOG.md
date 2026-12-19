@@ -2,6 +2,17 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.4.0] — 2026-12-19
+
+### Alterado
+- Visual novo, "mesa de leitura": interface em papel almaço (branco frio, pautas azuis como divisórias) e visor grafite embutido, neutro para não competir com o documento. Violeta da tinta de anilina como cor principal; âmbar (a luz da caneta do ícone) só no que está ligado.
+- Folha de transcrição pautada como papel almaço, com margem vermelha e as pautas no passo das linhas do texto.
+- Fontes: Newsreader nos títulos e na transcrição; Atkinson Hyperlegible Next, feita para leitura com baixa visão, no restante. Versão escura automática.
+- **Variantes** por seleção: arraste sobre o trecho para escolher a área; o toque simples continua valendo.
+
+### Corrigido
+- Selos e links do README apontavam para um endereço de repositório que ainda não existia.
+
 ## [1.3.1] — 2026-12-19
 
 ### Corrigido
@@ -10,7 +21,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 ## [1.3.0] — 2026-12-19
 
 ### Adicionado
-- Novo nome: ***Revelio*** — Revelador de manuscritos, com ícone próprio (caneta-tinteiro com luz na ponta). O site passa a ser `shuffleguy.github.io/revelio`.
+- Novo nome: ***Revelio*** — Revelador de manuscritos, com ícone próprio (caneta-tinteiro com luz na ponta).
 - **Pincel de realce**: pinte só a palavra difícil para ver ali a imagem tratada; o resto fica como na foto. Tamanho ajustável, borracha e "Limpar"; "Salvar imagem" salva com o realce.
 - **Variantes**: toque numa palavra e veja o trecho em quatro tratamentos lado a lado (contraste, cor falsa ou nitidez, preto e branco, negativo). Segurar mostra o original; "Aplicar" leva o tratamento à página inteira.
 - **Tutorial guiado** na primeira visita, destacando cada controle; fica salvo em cookie e no armazenamento local, e o botão **?** abre de novo.

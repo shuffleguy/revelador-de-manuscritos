@@ -335,7 +335,7 @@ export class AppController {
     if (next !== 'variants') this.closeInspect();
     const tips = {
       brush: 'Pincel: pinte a palavra difícil para ver só ali a imagem tratada. O resto fica como na foto.',
-      variants: 'Variantes: toque numa palavra para vê-la em quatro tratamentos lado a lado.',
+      variants: 'Variantes: arraste sobre o trecho difícil para selecioná-lo (ou toque numa palavra) e veja a seleção em quatro tratamentos lado a lado.',
     };
     this.setTip(tips[next] || '');
   }
@@ -344,12 +344,18 @@ export class AppController {
     this.store.setState({ brush: patch });
   }
 
-  /** Mosaico: processa a área em volta do ponto com cada variante. @param {[number, number]} point */
-  async inspectAt(point) {
+  /** Mosaico pelo toque: usa uma faixa do tamanho de algumas palavras em volta do ponto. @param {[number, number]} point */
+  inspectAt(point) {
+    const { output } = this.state;
+    if (!output.width) return;
+    return this.inspectArea(regionAround(point, output.width, output.height));
+  }
+
+  /** Mosaico de uma área selecionada: processa só ela, com cada variante. */
+  async inspectArea(rect) {
     const s = this.state;
     if (!s.document.loaded || !s.output.width) return;
     const seq = ++this.inspectSequence;
-    const rect = regionAround(point, s.output.width, s.output.height);
     const variants = variantsFor(s.document.isColor);
     this.store.setState({ inspect: { open: true, busy: true, rect } });
     try {

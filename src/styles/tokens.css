@@ -1,25 +1,49 @@
-/* Fontes embutidas (uso offline) e variáveis de design. */
-@font-face { font-family: Spectral; font-weight: 600; font-display: swap; src: url(../assets/fonts/spectral-latin-600-normal.woff2) format('woff2'); }
-@font-face { font-family: "Source Sans 3"; font-weight: 400; font-display: swap; src: url(../assets/fonts/source-sans-3-latin-400-normal.woff2) format('woff2'); }
-@font-face { font-family: "Source Sans 3"; font-weight: 600; font-display: swap; src: url(../assets/fonts/source-sans-3-latin-600-normal.woff2) format('woff2'); }
-@font-face { font-family: "Source Sans 3"; font-weight: 700; font-display: swap; src: url(../assets/fonts/source-sans-3-latin-700-normal.woff2) format('woff2'); }
+/*
+ * Fontes embutidas (uso offline) e variáveis de design.
+ * Conceito: uma mesa de leitura de arquivo. A interface é papel almaço (branco frio, pautas
+ * azuis, margem vermelha só onde se escreve); o visor é um leitor de microfilme grafite,
+ * neutro para não competir com o documento. O violeta é o da tinta de anilina dos livros de
+ * cartório; o âmbar, a luz na ponta da caneta, marca só o que está ligado.
+ */
+@font-face { font-family: Newsreader; font-weight: 500; font-style: normal; font-display: swap; src: url(../assets/fonts/newsreader-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Newsreader; font-weight: 400; font-style: italic; font-display: swap; src: url(../assets/fonts/newsreader-latin-400-italic.woff2) format('woff2'); }
+@font-face { font-family: Newsreader; font-weight: 500; font-style: italic; font-display: swap; src: url(../assets/fonts/newsreader-latin-500-italic.woff2) format('woff2'); }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 400; font-display: swap; src: url(../assets/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 600; font-display: swap; src: url(../assets/fonts/atkinson-hyperlegible-next-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 700; font-display: swap; src: url(../assets/fonts/atkinson-hyperlegible-next-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: "Pinyon Script"; font-weight: 400; src: url(../assets/fonts/pinyon-script-latin-400-normal.woff2) format('woff2'); }
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#fff, #141110);
-  --ink: light-dark(#1e1714, #efe8e4);
-  --muted: light-dark(#6d625c, #b0a59f);
-  --line: light-dark(#e5dedb, #352c28);
-  --card: light-dark(#f6f3f1, #1d1816);
-  --dark: #231a15;
-  --stage: #0f0b09;
-  --accent: #7b4dff;
-  --on-dark: #f3ece7;
-  --font-title: Spectral, Georgia, serif;
-  --font-body: "Source Sans 3", system-ui, sans-serif;
+  /* papel e mesa */
+  --desk: light-dark(#e4e4df, #0f1013);
+  --bg: light-dark(#fcfcfa, #1a1c21);
+  --card: light-dark(#f3f4f1, #22252b);
+  --ink: light-dark(#1c2333, #e6e8ee);
+  --muted: light-dark(#5d6474, #a3a9b7);
+  --line: light-dark(#d9dad4, #30343c);
+  --rule: light-dark(#d2dcec, #2c3442);
+  --margin: light-dark(#d98a8a, #9a5656);
+  /* tinta e luz */
+  --accent: light-dark(#5b3fc4, #a18cff);
+  --accent-strong: light-dark(#4a31a8, #b9a9ff);
+  --on-accent: light-dark(#fff, #16121f);
+  --light: #e9b04b;
+  /* visor */
+  --stage: #1b1d22;
+  --stage-raised: #24272e;
+  --stage-line: #353943;
+  --on-stage: #e9eaee;
+  --on-stage-muted: #a2a7b3;
+  /* nomes antigos, mantidos para o código que ainda os usa */
+  --dark: var(--stage);
+  --on-dark: var(--on-stage);
+
+  --font-title: Newsreader, "Iowan Old Style", Georgia, serif;
+  --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --radius: 10px;
-  --panel-width: 340px;
+  --panel-width: 348px;
+  --gutter: 10px;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }

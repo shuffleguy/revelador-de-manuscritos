@@ -67,7 +67,7 @@ export const TOUR_STEPS = Object.freeze([
   {
     target: '#toggle-variants',
     title: 'Variantes',
-    text: 'Toque numa palavra e veja o trecho em quatro tratamentos ao mesmo tempo. Segure uma das imagens para comparar com o original.',
+    text: 'Arraste sobre o trecho difícil para selecioná-lo, ou só toque numa palavra. A seleção aparece em quatro tratamentos ao mesmo tempo; segure uma das imagens para comparar com o original.',
   },
   {
     target: '[data-panel="transcricao"]',

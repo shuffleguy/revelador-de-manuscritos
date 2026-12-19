@@ -24,6 +24,21 @@ export function variantsFor(isColor) {
 }
 
 /**
+ * Área do mosaico a partir de uma seleção arrastada entre dois pontos (em qualquer direção).
+ * Devolve nulo quando a seleção é pequena demais para ler (aí vale o toque simples).
+ * @param {[number, number]} a  @param {[number, number]} b
+ */
+export function selectionBetween(a, b, imageWidth, imageHeight, minSize = 16) {
+  const clamp = (v, max) => Math.min(Math.max(0, v), max);
+  const x0 = clamp(Math.min(a[0], b[0]), imageWidth);
+  const y0 = clamp(Math.min(a[1], b[1]), imageHeight);
+  const x1 = clamp(Math.max(a[0], b[0]), imageWidth);
+  const y1 = clamp(Math.max(a[1], b[1]), imageHeight);
+  if (x1 - x0 < minSize || y1 - y0 < minSize) return null;
+  return { x: Math.floor(x0), y: Math.floor(y0), width: Math.ceil(x1 - x0), height: Math.ceil(y1 - y0) };
+}
+
+/**
  * Área do mosaico em volta do ponto tocado: uma faixa larga, do tamanho de
  * algumas palavras, proporcional à imagem.
  */

@@ -1,8 +1,12 @@
 import { byId, h, pointerToImage } from '../dom.js';
+import { selectionBetween } from '../../domain/inspection/variants.js';
+
+/** Arraste menor que isso (em pixels da tela) conta como toque. */
+const TAP_SLOP = 8;
 
 /**
- * Mosaico de variantes: toque numa palavra e veja o trecho em quatro tratamentos.
- * Segurar uma imagem mostra a foto original no lugar, para comparar.
+ * Mosaico de variantes: arraste sobre o trecho para selecioná-lo (ou toque numa palavra) e veja
+ * a seleção em quatro tratamentos. Segurar uma imagem mostra a foto original no lugar.
  */
 export class VariantInspector {
   constructor(store, controller) {
@@ -21,27 +25,68 @@ export class VariantInspector {
 
   bind() {
     const { store, controller } = this;
-    this.picture.addEventListener('click', (e) => {
-      if (!this.active()) return;
-      const { width, height } = store.getState().output;
-      controller.inspectAt(pointerToImage(e, this.picture, width, height));
-    });
+    this.picture.addEventListener('pointerdown', (e) => this.beginSelection(e));
+    this.picture.addEventListener('pointermove', (e) => this.moveSelection(e));
+    this.picture.addEventListener('pointerup', (e) => this.endSelection(e));
+    this.picture.addEventListener('pointercancel', () => this.cancelSelection());
     addEventListener('keydown', (e) => e.key === 'Escape' && store.getState().inspect.open && controller.closeInspect());
     store.select((s) => s.view.tool === 'variants' && !s.crop.editing, (on) => this.picture.classList.toggle('variants-on', on));
     store.select((s) => ({ i: s.inspect, o: s.output }), ({ i, o }) => this.render(i, o));
   }
 
+  // ---------- seleção arrastada ----------
+
+  beginSelection(e) {
+    if (!this.active() || e.button !== 0) return;
+    e.preventDefault();
+    this.picture.setPointerCapture(e.pointerId);
+    const { width, height } = this.store.getState().output;
+    this.drag = { start: pointerToImage(e, this.picture, width, height), screen: [e.clientX, e.clientY], moved: false };
+  }
+
+  moveSelection(e) {
+    if (!this.drag) return;
+    const { width, height } = this.store.getState().output;
+    if (!this.drag.moved && Math.hypot(e.clientX - this.drag.screen[0], e.clientY - this.drag.screen[1]) < TAP_SLOP) return;
+    this.drag.moved = true;
+    const rect = selectionBetween(this.drag.start, pointerToImage(e, this.picture, width, height), width, height, 1);
+    if (rect) this.showMark(rect, { width, height }, true);
+  }
+
+  endSelection(e) {
+    if (!this.drag) return;
+    const { start, moved } = this.drag;
+    this.drag = null;
+    this.mark.classList.remove('selecting');
+    const { width, height } = this.store.getState().output;
+    const rect = moved ? selectionBetween(start, pointerToImage(e, this.picture, width, height), width, height) : null;
+    // Toque, ou seleção pequena demais para ler: usa a faixa em volta do ponto.
+    if (rect) this.controller.inspectArea(rect);
+    else this.controller.inspectAt(start);
+  }
+
+  cancelSelection() {
+    this.drag = null;
+    this.mark.classList.remove('selecting');
+    this.render(this.store.getState().inspect, this.store.getState().output);
+  }
+
+  showMark(rect, output, selecting = false) {
+    this.mark.hidden = false;
+    this.mark.classList.toggle('selecting', selecting);
+    Object.assign(this.mark.style, {
+      left: `${(rect.x / output.width) * 100}%`,
+      top: `${(rect.y / output.height) * 100}%`,
+      width: `${(rect.width / output.width) * 100}%`,
+      height: `${(rect.height / output.height) * 100}%`,
+    });
+  }
+
   render(inspect, output) {
+    if (this.drag?.moved) return; // não apaga a seleção que está sendo arrastada
     const { rect } = inspect;
-    this.mark.hidden = !(inspect.open && rect && output.width);
-    if (!this.mark.hidden) {
-      Object.assign(this.mark.style, {
-        left: `${(rect.x / output.width) * 100}%`,
-        top: `${(rect.y / output.height) * 100}%`,
-        width: `${(rect.width / output.width) * 100}%`,
-        height: `${(rect.height / output.height) * 100}%`,
-      });
-    }
+    if (inspect.open && rect && output.width) this.showMark(rect, output);
+    else this.mark.hidden = true;
     this.panel.hidden = !inspect.open;
     if (!inspect.open) return this.panel.replaceChildren();
     this.place(rect, output);

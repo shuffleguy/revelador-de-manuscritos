@@ -65,3 +65,10 @@ test('o mosaico respeita o recorte com perspectiva', () => {
   const row = rect.y * page.width + rect.x;
   assert.deepEqual([...result.original.rgba.slice(0, 4)], [...page.rgba.slice(row * 4, row * 4 + 4)]);
 });
+
+test('a seleção arrastada vale em qualquer direção, fica dentro da imagem e ignora arrastes mínimos', async () => {
+  const { selectionBetween } = await import('../../src/app/domain/inspection/variants.js');
+  assert.deepEqual(selectionBetween([300, 220], [100, 120], 600, 400), { x: 100, y: 120, width: 200, height: 100 });
+  assert.deepEqual(selectionBetween([-50, -10], [700, 90], 600, 400), { x: 0, y: 0, width: 600, height: 90 });
+  assert.equal(selectionBetween([100, 100], [108, 300], 600, 400), null);
+});
