@@ -13,6 +13,8 @@ Programa para ler fotos e microfilmes de documentos antigos, como assentos paroq
 - **Transcrição:** texto numa folha pautada ao lado da imagem, com a régua acompanhando cada linha; exporta PDF com a imagem tratada e a transcrição.
 - **Tutorial guiado** na primeira visita, que pode ser revisto pelo botão **?**.
 
+**[Manual de uso, com capturas de tela](docs/manual/README.md)**
+
 ## Usar e instalar (recomendado)
 
 1. Abra **https://shuffleguy.github.io/revelador-de-manuscritos/** no Edge ou no Chrome.
