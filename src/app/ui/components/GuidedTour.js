@@ -2,10 +2,11 @@ import { byId, h } from '../dom.js';
 
 const PADDING = 6;
 const GAP = 12;
+const SVG = 'http://www.w3.org/2000/svg';
 
 /**
- * Tutorial guiado: escurece a tela, recorta um "buraco" sobre cada controle e mostra um balão
- * explicando o uso. Abre sozinho na primeira visita; o botão "?" do topo abre de novo.
+ * Tutorial guiado: escurece a tela, recorta um "buraco" sobre cada controle do passo (um por
+ * controle, mesmo que estejam longe um do outro) e mostra um balão explicando o uso. Abre sozinho na primeira visita; o botão "?" do topo abre de novo.
  */
 export class GuidedTour {
   /**
@@ -55,7 +56,10 @@ export class GuidedTour {
   }
 
   build() {
-    this.spot = h('div', { className: 'tour-spot' });
+    // Máscara em SVG: a tela escura com um furo arredondado para cada controle destacado.
+    this.mask = document.createElementNS(SVG, 'svg');
+    this.mask.setAttribute('class', 'tour-mask');
+    this.mask.setAttribute('aria-hidden', 'true');
     this.title = h('h2', { id: 'tour-title' });
     this.text = h('p');
     this.counter = h('span', { className: 'tour-counter' });
@@ -68,7 +72,7 @@ export class GuidedTour {
       h('div', { className: 'tour-actions' }, this.skip, this.counter, this.back, this.next),
     );
     // A camada de fundo segura os cliques: durante o tutorial a página não reage.
-    return h('div', { className: 'tour' }, h('div', { className: 'tour-blocker' }), this.spot, this.card);
+    return h('div', { className: 'tour' }, h('div', { className: 'tour-blocker' }), this.mask, this.card);
   }
 
   /** Avança ou volta, pulando passos cujo controle está escondido agora. */
@@ -124,37 +128,60 @@ export class GuidedTour {
     const vh = innerHeight;
     const els = step.target ? this.targets(step) : [];
     this.root.classList.toggle('centered', !els.length);
-    if (!els.length) return Object.assign(this.card.style, { left: '', top: '' });
+    const boxes = els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        left: Math.max(4, r.left - PADDING),
+        top: Math.max(4, r.top - PADDING),
+        right: Math.min(vw - 4, r.right + PADDING),
+        bottom: Math.min(vh - 4, r.bottom + PADDING),
+      };
+    }).filter((b) => b.right > b.left && b.bottom > b.top);
+    this.drawMask(boxes, vw, vh);
+    if (!boxes.length) return Object.assign(this.card.style, { left: '', top: '' });
 
-    const rects = els.map((el) => el.getBoundingClientRect());
-    const box = {
-      left: Math.max(4, Math.min(...rects.map((r) => r.left)) - PADDING),
-      top: Math.max(4, Math.min(...rects.map((r) => r.top)) - PADDING),
-      right: Math.min(vw - 4, Math.max(...rects.map((r) => r.right)) + PADDING),
-      bottom: Math.min(vh - 4, Math.max(...rects.map((r) => r.bottom)) + PADDING),
-    };
-    Object.assign(this.spot.style, {
-      left: `${box.left}px`,
-      top: `${box.top}px`,
-      width: `${box.right - box.left}px`,
-      height: `${box.bottom - box.top}px`,
-    });
+    // O balão fica junto do primeiro controle do passo (o principal).
+    const box = boxes[0];
 
     const card = this.card.getBoundingClientRect();
-    const below = vh - box.bottom - GAP;
-    const above = box.top - GAP;
-    const left = vw - box.right - GAP;
-    const right = box.left - GAP;
-    let x;
-    let y;
-    if (below >= card.height) [x, y] = [box.left, box.bottom + GAP];
-    else if (above >= card.height) [x, y] = [box.left, box.top - GAP - card.height];
-    else if (right >= card.width) [x, y] = [box.left - GAP - card.width, box.top];
-    else if (left >= card.width) [x, y] = [box.right + GAP, box.top];
-    else [x, y] = [(vw - card.width) / 2, vh - card.height - GAP]; // alvo enorme: balão no rodapé
-    x = Math.min(Math.max(GAP, x), vw - card.width - GAP);
-    y = Math.min(Math.max(GAP, y), vh - card.height - GAP);
+    const fit = (x, y) => [Math.min(Math.max(GAP, x), vw - card.width - GAP), Math.min(Math.max(GAP, y), vh - card.height - GAP)];
+    const covers = ([x, y]) => boxes.some((b) => x < b.right && x + card.width > b.left && y < b.bottom && y + card.height > b.top);
+    const all = {
+      left: Math.min(...boxes.map((b) => b.left)),
+      top: Math.min(...boxes.map((b) => b.top)),
+      right: Math.max(...boxes.map((b) => b.right)),
+      bottom: Math.max(...boxes.map((b) => b.bottom)),
+    };
+    // Tenta junto do controle principal; depois em volta de todos os destaques; por fim, o canto
+    // da tela que não cubra nenhum deles.
+    const candidates = [
+      [box.left, box.bottom + GAP],
+      [box.left, box.top - GAP - card.height],
+      [box.left - GAP - card.width, box.top],
+      [box.right + GAP, box.top],
+      [all.left, all.bottom + GAP],
+      [all.left, all.top - GAP - card.height],
+      [(vw - card.width) / 2, GAP],
+      [(vw - card.width) / 2, vh - card.height - GAP],
+    ].map(([cx, cy]) => fit(cx, cy));
+    const [x, y] = candidates.find((c) => !covers(c)) ?? candidates[candidates.length - 1];
     Object.assign(this.card.style, { left: `${x}px`, top: `${y}px` });
+  }
+
+  drawMask(boxes, vw, vh) {
+    const hole = (b, attrs) => {
+      const r = document.createElementNS(SVG, 'rect');
+      const values = { x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, rx: 10, ...attrs };
+      for (const [k, v] of Object.entries(values)) r.setAttribute(k, String(v));
+      return r;
+    };
+    const mask = document.createElementNS(SVG, 'mask');
+    mask.id = 'tour-holes';
+    mask.append(hole({ left: 0, top: 0, right: vw, bottom: vh }, { rx: 0, fill: 'white' }), ...boxes.map((b) => hole(b, { fill: 'black' })));
+    const shade = hole({ left: 0, top: 0, right: vw, bottom: vh }, { rx: 0, class: 'tour-shade', mask: 'url(#tour-holes)' });
+    const rings = boxes.map((b) => hole(b, { class: 'tour-ring' }));
+    this.mask.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+    this.mask.replaceChildren(mask, shade, ...rings);
   }
 
   key(e) {

@@ -2,6 +2,11 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.3.1] — 2026-12-19
+
+### Corrigido
+- Tutorial: num passo com dois controles distantes (como a Régua e a aba Leitura), o destaque virava um retângulo enorme sobre a imagem. Agora cada controle ganha seu próprio destaque, e o balão procura um lugar que não cubra nenhum deles.
+
 ## [1.3.0] — 2026-12-19
 
 ### Adicionado
