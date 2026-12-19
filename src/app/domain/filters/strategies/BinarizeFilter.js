@@ -1,17 +1,120 @@
 import { Filter, range } from '../Filter.js';
-import { sauvola } from '../../imaging/sauvola.js';
+import { sauvolaThreshold } from '../../imaging/sauvola.js';
+import { bilinearSampler } from '../../imaging/sampling.js';
+import { smallSpecks } from '../../imaging/specks.js';
 
+/** Largura da transição suave entre tinta e papel, como fração do contraste da página. */
+const SOFT_FRACTION = 0.25;
+/** Posições de amostra dentro de cada pixel no contorno suave (2 × 2). */
+const SUB = [-0.25, 0.25];
+
+/**
+ * Preto e branco com limiar adaptado a cada vizinhança (Sauvola).
+ * - Contorno suave: cada pixel é avaliado em quatro pontos internos, sobre a imagem e o limiar
+ *   interpolados, e recebe a fração coberta por tinta. As bordas ganham um meio-tom fino e
+ *   deixam de ficar em escadinha, sobretudo em imagens pequenas; o fundo continua branco.
+ * - Ignorar tinta clara: só vira preto o que for bem mais escuro que o papel da página. A
+ *   tinta que atravessou o papel é mais clara que a escrita; sem isso, o limiar local a pinta
+ *   de preto onde não há letra por perto.
+ * - Tirar pontinhos: apaga manchas de tinta soltas menores que o tamanho escolhido.
+ */
 export class BinarizeFilter extends Filter {
   constructor() {
     super({
       id: 'pb',
       label: 'Preto e branco',
-      description: 'Binariza com limiar adaptado a cada vizinhança (Sauvola).',
-      params: [range('window', 'Janela', 11, 101, 2, 41), range('sensitivity', 'Sensibilidade', 0.02, 0.5, 0.01, 0.12)],
+      description:
+        'Deixa a tinta preta e o papel branco, decidindo pela vizinhança de cada ponto. O contorno suave tira a escadinha das letras; "Tirar pontinhos" apaga sujeira e restos do verso.',
+      params: [
+        range('window', 'Janela', 11, 101, 2, 41),
+        range('sensitivity', 'Sensibilidade', 0.02, 0.5, 0.01, 0.12),
+        {
+          id: 'edge',
+          label: 'Contorno',
+          type: 'select',
+          options: [
+            { value: 'suave', label: 'Suave' },
+            { value: 'seco', label: 'Seco (só preto e branco)' },
+          ],
+          default: 'suave',
+        },
+        range('faint', 'Ignorar tinta clara', 0, 80, 1, 35),
+        range('specks', 'Tirar pontinhos', 0, 80, 2, 10),
+      ],
     });
   }
 
-  apply(raster, { window, sensitivity }) {
-    return raster.withChannels([sauvola(raster.gray, raster.width, raster.height, window, sensitivity)]);
+  apply(raster, { window, sensitivity, edge = 'suave', faint = 0, specks = 0 }) {
+    const { width, height } = raster;
+    const gray = raster.gray;
+    const threshold = sauvolaThreshold(gray, width, height, window, sensitivity);
+    const [darkest, paper] = percentiles(gray, 0.02, 0.9);
+    if (faint > 0) {
+      // "faint" % da distância entre a tinta mais escura e o papel: acima disso, é papel.
+      const ceiling = paper - (paper - darkest) * (faint / 100);
+      for (let i = 0; i < threshold.length; i++) if (threshold[i] > ceiling) threshold[i] = ceiling;
+    }
+    const ink = new Uint8Array(width * height);
+    for (let i = 0; i < ink.length; i++) ink[i] = gray[i] <= threshold[i] ? 1 : 0;
+    const removed = smallSpecks(ink, width, height, Math.round(specks));
+    const out = new Float32Array(width * height);
+
+    if (edge === 'seco') {
+      for (let i = 0; i < out.length; i++) out[i] = ink[i] && !removed[i] ? 0 : 255;
+      return raster.withChannels([out]);
+    }
+
+    const band = Math.max(10, (paper - darkest) * SOFT_FRACTION);
+    const g = bilinearSampler(gray, width, height, 255);
+    const t = bilinearSampler(threshold, width, height, 0);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        if (removed[i] || nearRemoved(removed, ink, i, x, y, width, height)) {
+          out[i] = 255;
+          continue;
+        }
+        let covered = 0;
+        for (const sy of SUB) {
+          for (const sx of SUB) {
+            const d = g(x + sx, y + sy) - t(x + sx, y + sy);
+            covered += smoothstep(-band / 2, band / 2, d);
+          }
+        }
+        out[i] = 255 * (covered / 4);
+      }
+    }
+    return raster.withChannels([out]);
   }
+}
+
+/** Pixel de papel colado a uma mancha apagada: some junto, para não deixar uma auréola cinza. */
+function nearRemoved(removed, ink, i, x, y, width, height) {
+  if (ink[i]) return false;
+  for (let dy = -1; dy <= 1; dy++) {
+    const ny = y + dy;
+    if (ny < 0 || ny >= height) continue;
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx;
+      if (nx >= 0 && nx < width && removed[ny * width + nx]) return true;
+    }
+  }
+  return false;
+}
+
+/** Percentis aproximados de uma imagem em tons de cinza (0–255), por histograma. */
+function percentiles(gray, ...qs) {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < gray.length; i++) hist[Math.max(0, Math.min(255, gray[i] | 0))]++;
+  return qs.map((q) => {
+    const target = q * gray.length;
+    let acc = 0;
+    for (let v = 0; v < 256; v++) if ((acc += hist[v]) >= target) return v;
+    return 255;
+  });
+}
+
+function smoothstep(a, b, v) {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }

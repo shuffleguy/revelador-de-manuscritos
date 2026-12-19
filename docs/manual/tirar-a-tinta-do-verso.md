@@ -31,7 +31,7 @@ Se não cair, troque **Alinhamento** para **Manual** e ajuste mover, escala e gi
 
 ## Ajustes do filtro
 
-- **Força:** quanto clarear a tinta do verso. Força demais deixa contornos brancos onde não havia tinta; volte um pouco.
+- **Força:** quanto desfazer a tinta do verso. Se ainda sobrar sombra, suba; se a escrita da frente clarear demais, volte um pouco. O resultado nunca fica mais branco que o papel.
 - **Só onde alinhou:** trata apenas as regiões em que o alinhamento ficou confiável.
 
 ## Dicas

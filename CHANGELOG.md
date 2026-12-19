@@ -2,6 +2,21 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.6.0] — 2026-12-19
+
+### Adicionado
+- **Preto e branco mais nítido**, com três ajustes novos no filtro:
+  - **Contorno suave** (padrão): cada pixel da borda recebe um meio-tom fino, e as letras deixam de ficar em escadinha, sobretudo em imagens pequenas. A opção **Seco** mantém o preto e branco puro, para imprimir ou para leitura automática.
+  - **Ignorar tinta clara**: só vira preto o que for bem mais escuro que o papel da página. Limpa os restos claros da tinta do verso, que antes viravam traços pretos onde não havia letra por perto. Em documentos de escrita fraca, use valores menores.
+  - **Tirar pontinhos**: apaga manchas de tinta soltas menores que o tamanho escolhido, sem tocar nas letras.
+
+### Alterado
+- **Tirar tinta do verso** passou a desfazer a tinta de trás por proporção, como ela age no papel, em vez de somar claridade. Onde só há tinta de trás, o pixel volta ao tom do papel; onde ela cruza a escrita da frente, a escrita continua escura.
+
+### Corrigido
+- A remoção do verso deixava riscos mais brancos que o papel quando a tinta de trás era mais larga que o vazamento; agora o resultado nunca passa do tom do papel em volta.
+- Onde a tinta de trás cruzava a escrita da frente, as letras ficavam falhadas.
+
 ## [1.5.0] — 2026-12-19
 
 ### Adicionado

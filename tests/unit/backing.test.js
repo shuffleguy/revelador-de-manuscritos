@@ -141,3 +141,21 @@ test('página única: a outra face age na largura inteira; livro aberto: cada vi
   assert.equal(tinted(spread, 0, Math.round(W * 0.4)), 0, 'no livro aberto, a seguinte não age na metade esquerda');
   assert.ok(tinted(spread, W * 0.6, W) > 0);
 });
+
+test('tirar o verso: tinta só de trás volta ao papel; cruzada com a da frente, a frente continua escura; nunca mais branco que o papel', async () => {
+  const { VersoFilter } = await import('../../src/app/domain/filters/strategies/VersoFilter.js');
+  const { Raster } = await import('../../src/app/domain/imaging/Raster.js');
+  const W = 64, H = 64, paper = 220;
+  const g = new Float32Array(W * H).fill(paper);
+  const ink = new Float32Array(W * H);
+  const conf = new Float32Array(W * H).fill(1);
+  const bleedOnly = 10 * W + 10, crossed = 20 * W + 20, wider = 30 * W + 30;
+  g[bleedOnly] = paper - 60; ink[bleedOnly] = 60 / 0.55;   // vazamento puro
+  g[crossed] = 40; ink[crossed] = 60 / 0.55;               // vazamento sobre a escrita
+  ink[wider] = 80 / 0.55;                                  // tinta de trás onde não vazou nada
+  const f = new VersoFilter();
+  const out = f.apply(Raster.fromGray(W, H, g), f.defaults(), { backings: [{ ink, confidence: conf }], diagnostics: {} }).gray;
+  assert.ok(Math.abs(out[bleedOnly] - paper) < 6, `vazamento puro volta ao papel (${out[bleedOnly]})`);
+  assert.ok(out[crossed] < 80, `a escrita da frente continua escura (${out[crossed]})`);
+  assert.ok(out[wider] <= paper + 1, `não fica mais branco que o papel (${out[wider]})`);
+});

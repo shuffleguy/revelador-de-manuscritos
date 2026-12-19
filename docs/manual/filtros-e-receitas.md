@@ -21,13 +21,13 @@ A tinta do verso só é tratada quando a página anterior ou a seguinte estiver 
 | Filtro | O que faz | Ajustes |
 | --- | --- | --- |
 | **Canal de cor** | Mostra um só canal de cor; o automático escolhe o de maior contraste. | Canal |
-| **Tirar tinta do verso** | Apaga a escrita da outra face da folha. Veja [Tirar a tinta do verso](tirar-a-tinta-do-verso.md). | Força, Só onde alinhou |
+| **Tirar tinta do verso** | Apaga a tinta que atravessou da outra face da folha, sem clarear a escrita da frente onde as duas se cruzam. Veja [Tirar a tinta do verso](tirar-a-tinta-do-verso.md). | Força, Só onde alinhou |
 | **Remover fundo** | Divide a imagem por uma estimativa do papel: somem sombra, manchas claras e luz desigual. | — |
 | **Tirar borrões e manchas** | Apaga manchas mais grossas que o traço da pena. Se as letras sumirem, aumente o ajuste. | Tamanho máximo do traço |
 | **Nitidez** | Realça as bordas do traço. | Força, Raio |
 | **Contraste local** | Ajusta o contraste região por região, útil quando parte da página está escura. | Regiões, Limite |
 | **Níveis** | Define o que vira preto e o que vira branco; o gama clareia ou escurece os tons médios. | Preto, Branco, Gama |
-| **Preto e branco** | Transforma em preto e branco puros, decidindo pela vizinhança de cada ponto. | Janela, Sensibilidade |
+| **Preto e branco** | Deixa a tinta preta e o papel branco, decidindo pela vizinhança de cada ponto. **Contorno suave** tira a escadinha das letras (**Seco** mantém o preto e branco puro); **Ignorar tinta clara** apaga restos claros do verso (use menos em escrita fraca); **Tirar pontinhos** apaga sujeira solta. | Janela, Sensibilidade, Contorno, Ignorar tinta clara, Tirar pontinhos |
 | **Negativo** | Inverte as cores, como no leitor de microfilme. | — |
 | **Cor falsa** | Exagera as diferenças de cor (no estilo DStretch) para revelar tinta desbotada em fotos coloridas. | Intensidade |
 

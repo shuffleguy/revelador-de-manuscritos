@@ -1,4 +1,5 @@
 import { Filter, range } from '../Filter.js';
+import { estimateBackground } from '../../imaging/background.js';
 
 /**
  * Apaga a tinta que atravessou o papel.
@@ -16,6 +17,12 @@ export class VersoFilter extends Filter {
     });
   }
 
+  /**
+   * A tinta de trás escurece o papel por uma proporção (deixa passar menos luz), então é desfeita
+   * dividindo, não somando: onde só há tinta de trás, o pixel volta ao tom do papel; onde ela
+   * cruza a escrita da frente, a escrita continua escura. O resultado nunca passa do tom do papel
+   * em volta, para não deixar riscos mais brancos que a folha.
+   */
   apply(raster, { strength, minConfidence }, context) {
     const backings = context.backings || [];
     if (!backings.length) {
@@ -23,14 +30,21 @@ export class VersoFilter extends Filter {
       return raster;
     }
     const g = raster.gray;
-    const out = Float32Array.from(g);
+    const paper = estimateBackground(g, raster.width, raster.height);
+    const transmission = new Float32Array(g.length).fill(1);
     for (const { ink, confidence } of backings) {
-      for (let i = 0; i < out.length; i++) {
+      for (let i = 0; i < g.length; i++) {
         if (!ink[i]) continue;
         let w = (confidence[i] - minConfidence) / 0.15;
         w = w < 0 ? 0 : w > 1 ? 1 : w;
-        out[i] += strength * w * ink[i];
+        const darkening = Math.min(0.9, (strength * w * ink[i]) / Math.max(paper[i], 1));
+        transmission[i] *= 1 - darkening;
       }
+    }
+    const out = new Float32Array(g.length);
+    for (let i = 0; i < g.length; i++) {
+      const restored = g[i] / transmission[i];
+      out[i] = transmission[i] < 1 ? Math.min(restored, Math.max(g[i], paper[i])) : g[i];
     }
     return raster.withChannels([out]);
   }

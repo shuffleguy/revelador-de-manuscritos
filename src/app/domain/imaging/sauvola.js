@@ -1,8 +1,9 @@
 /**
- * Binarização de Sauvola com imagens integrais: limiar = média × (1 + k × (desvio/R − 1)).
- * @returns {Float32Array} 0 (tinta) ou 255 (papel)
+ * Limiar de Sauvola com imagens integrais: limiar = média × (1 + k × (desvio/R − 1)),
+ * calculado na vizinhança de cada pixel.
+ * @returns {Float32Array} o limiar de cada pixel
  */
-export function sauvola(data, width, height, windowSize, k, dynamicRange = 128) {
+export function sauvolaThreshold(data, width, height, windowSize, k, dynamicRange = 128) {
   const w1 = width + 1;
   const sum = new Float64Array(w1 * (height + 1));
   const sq = new Float64Array(w1 * (height + 1));
@@ -30,8 +31,19 @@ export function sauvola(data, width, height, windowSize, k, dynamicRange = 128) 
       const q = sq[yb * w1 + xb] - sq[ya * w1 + xb] - sq[yb * w1 + xa] + sq[ya * w1 + xa];
       const mean = s / n;
       const sd = Math.sqrt(Math.max(0, q / n - mean * mean));
-      out[y * width + x] = data[y * width + x] > mean * (1 + k * (sd / dynamicRange - 1)) ? 255 : 0;
+      out[y * width + x] = mean * (1 + k * (sd / dynamicRange - 1));
     }
   }
+  return out;
+}
+
+/**
+ * Binarização de Sauvola, com corte seco.
+ * @returns {Float32Array} 0 (tinta) ou 255 (papel)
+ */
+export function sauvola(data, width, height, windowSize, k, dynamicRange = 128) {
+  const t = sauvolaThreshold(data, width, height, windowSize, k, dynamicRange);
+  const out = new Float32Array(width * height);
+  for (let i = 0; i < out.length; i++) out[i] = data[i] > t[i] ? 255 : 0;
   return out;
 }

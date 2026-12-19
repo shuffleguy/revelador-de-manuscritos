@@ -16,7 +16,7 @@ Para a sua pesquisa, sim: o app só trabalha no seu aparelho. Publicar essas ima
 Fica neste aparelho e neste navegador, associada ao nome do arquivo. Use **Copiar texto** ou **Exportar PDF** para guardar uma cópia.
 
 **Por que a tinta do verso não sumiu toda?**
-Confira a sombra das vizinhas na aba **Verso**. Se não encaixar, ajuste no modo **Manual**. Se surgirem contornos brancos, reduza a **Força**. Veja [Tirar a tinta do verso](tirar-a-tinta-do-verso.md).
+Confira a sombra das vizinhas na aba **Verso**. Se não encaixar, ajuste no modo **Manual**. Se ainda sobrar sombra, suba a **Força**. Veja [Tirar a tinta do verso](tirar-a-tinta-do-verso.md).
 
 **O app ficou com a versão antiga.**
 Recarregue a página uma vez. O app guarda uma cópia para funcionar offline e atualiza na visita seguinte.
