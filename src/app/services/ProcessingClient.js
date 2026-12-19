@@ -54,6 +54,10 @@ export class ProcessingClient {
     return this.transport('renderOriginal', { geometry }, []);
   }
 
+  processRegion(request) {
+    return this.transport('processRegion', request, []);
+  }
+
   detectPages() {
     return this.transport('detectPages', {}, []);
   }
@@ -92,6 +96,7 @@ function inlineTransport(session) {
     removeBacking: (p) => session.removeBacking(p.side),
     process: (p) => session.process(p),
     renderOriginal: (p) => session.renderOriginal(p.geometry),
+    processRegion: (p) => session.processRegion(p),
     detectPages: () => session.detectPages(),
     estimateDeskew: (p) => session.estimateDeskew(p.corners),
   };

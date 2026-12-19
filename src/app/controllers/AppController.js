@@ -2,6 +2,7 @@ import { SETTINGS } from '../config/settings.js';
 import { PRESETS } from '../config/presets.js';
 import { debounce } from '../core/debounce.js';
 import { FilterSelection } from '../domain/filters/FilterSelection.js';
+import { regionAround, variantsFor } from '../domain/inspection/variants.js';
 import { Quad } from '../domain/geometry/Quad.js';
 import { neighborLine, typicalLineSpacing } from '../domain/reading/LineDetector.js';
 import { ImageLoader, frameToBlob } from '../services/ImageLoader.js';
@@ -35,6 +36,9 @@ export class AppController {
     this.lastResult = null;
     this.sequence = 0;
     this.originalKey = '';
+    this.inspectSequence = 0;
+    /** Fornece a imagem com o pincel aplicado, quando houver (definido pela camada do pincel). */
+    this.compositeProvider = null;
     this.scheduleProcess = debounce(() => this.process(), SETTINGS.processDebounceMs);
     this.watchProcessingInputs();
   }
@@ -319,6 +323,77 @@ export class AppController {
 
   setReading(patch) {
     this.store.setState({ reading: patch });
+    if (patch.loupeOn) this.store.setState({ view: { tool: '' } });
+  }
+
+  // ---------- ferramentas de inspeção (pincel e mosaico) ----------
+
+  /** @param {''|'brush'|'variants'} tool liga a ferramenta; repetir a mesma desliga */
+  setTool(tool) {
+    const next = this.state.view.tool === tool ? '' : tool;
+    this.store.setState({ view: { tool: next }, reading: next ? { loupeOn: false } : {} });
+    if (next !== 'variants') this.closeInspect();
+    const tips = {
+      brush: 'Pincel: pinte a palavra difícil para ver só ali a imagem tratada. O resto fica como na foto.',
+      variants: 'Variantes: toque numa palavra para vê-la em quatro tratamentos lado a lado.',
+    };
+    this.setTip(tips[next] || '');
+  }
+
+  setBrush(patch) {
+    this.store.setState({ brush: patch });
+  }
+
+  /** Mosaico: processa a área em volta do ponto com cada variante. @param {[number, number]} point */
+  async inspectAt(point) {
+    const s = this.state;
+    if (!s.document.loaded || !s.output.width) return;
+    const seq = ++this.inspectSequence;
+    const rect = regionAround(point, s.output.width, s.output.height);
+    const variants = variantsFor(s.document.isColor);
+    this.store.setState({ inspect: { open: true, busy: true, rect } });
+    try {
+      const result = await this.processing.processRegion({
+        geometry: s.crop.editing ? null : s.crop.applied,
+        rect,
+        params: s.params,
+        variants,
+      });
+      if (seq !== this.inspectSequence) return;
+      const toUrl = async (frame) => URL.createObjectURL(await frameToBlob(frame, SETTINGS.jpegQuality));
+      const tiles = await Promise.all(
+        result.variants.map(async (frame, i) => ({ ...variants[i], url: await toUrl(frame) })),
+      );
+      const originalUrl = await toUrl(result.original);
+      if (seq !== this.inspectSequence) return;
+      this.revokeInspect();
+      this.store.replace('inspect', { open: true, busy: false, rect: result.rect, originalUrl, tiles });
+    } catch (e) {
+      if (seq === this.inspectSequence) {
+        this.store.setState({ inspect: { busy: false } });
+        this.setStatus({ message: `Não foi possível montar o mosaico: ${e.message}` });
+      }
+    }
+  }
+
+  closeInspect() {
+    this.inspectSequence++;
+    this.revokeInspect();
+    this.store.replace('inspect', { open: false, busy: false, rect: null, originalUrl: '', tiles: [] });
+  }
+
+  revokeInspect() {
+    const { originalUrl, tiles } = this.state.inspect;
+    for (const url of [originalUrl, ...tiles.map((t) => t.url)]) if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /** Aplica à página inteira o tratamento de uma variante do mosaico. */
+  useVariant(id) {
+    const tile = this.state.inspect.tiles.find((t) => t.id === id);
+    if (!tile) return;
+    const keepVerso = this.state.filters.includes('verso') && hasBacking(this.state);
+    this.store.setState({ filters: keepVerso ? ['verso', ...tile.filters] : [...tile.filters] });
+    this.setTip(`Tratamento "${tile.label}" aplicado à página inteira. Ajuste os detalhes na aba Filtros.`);
   }
 
   moveRulerTo(y) {
@@ -354,6 +429,8 @@ export class AppController {
 
   async saveImage() {
     if (!this.lastResult) return;
+    const painted = await this.compositeProvider?.();
+    if (painted) return this.saveWith(`${this.baseName()}-realce.jpg`, painted, 'Imagem com o realce do pincel salva.');
     await this.saveWith(`${this.baseName()}-revelado.jpg`, this.lastResult.blob, 'Imagem salva.');
   }
 

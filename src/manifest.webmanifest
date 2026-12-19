@@ -1,6 +1,6 @@
 {
-  "name": "Revelador de manuscritos",
-  "short_name": "Revelador",
+  "name": "Revelio — Revelador de manuscritos",
+  "short_name": "Revelio",
   "description": "Realce, recorte, leitura e transcrição de fotos e microfilmes de documentos antigos. Funciona offline.",
   "lang": "pt-BR",
   "start_url": "./",
@@ -8,10 +8,32 @@
   "display": "standalone",
   "background_color": "#231a15",
   "theme_color": "#231a15",
-  "categories": ["productivity", "education", "utilities"],
+  "categories": [
+    "productivity",
+    "education",
+    "utilities"
+  ],
   "icons": [
-    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

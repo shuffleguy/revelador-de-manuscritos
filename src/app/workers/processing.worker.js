@@ -12,6 +12,7 @@ const handlers = {
   removeBacking: ({ side }) => session.removeBacking(side),
   process: (request) => session.process(request),
   renderOriginal: ({ geometry }) => session.renderOriginal(geometry),
+  processRegion: (request) => session.processRegion(request),
   detectPages: () => session.detectPages(),
   estimateDeskew: ({ corners }) => session.estimateDeskew(corners),
 };
@@ -21,7 +22,8 @@ self.onmessage = ({ data: { id, command, payload } }) => {
     const handler = handlers[command];
     if (!handler) throw new Error(`Comando desconhecido: ${command}`);
     const result = handler(payload);
-    const transfer = [result?.rgba, result?.ghost?.rgba].filter(Boolean).map((a) => a.buffer);
+    const frames = [result, result?.ghost, result?.original, ...(result?.variants || [])];
+    const transfer = frames.map((f) => f?.rgba).filter(Boolean).map((a) => a.buffer);
     self.postMessage({ id, ok: true, result }, transfer);
   } catch (error) {
     self.postMessage({ id, ok: false, error: error instanceof Error ? error.message : String(error) });

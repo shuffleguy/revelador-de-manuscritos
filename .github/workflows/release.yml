@@ -61,17 +61,17 @@ jobs:
         if: steps.version.outputs.exists == 'false'
         run: |
           mkdir -p pacote
-          cp dist/revelador/revelador-win_x64.exe "pacote/Revelador de manuscritos.exe"
-          cd pacote && zip -9 ../Revelador-Windows.zip "Revelador de manuscritos.exe"
+          cp dist/revelio/revelio-win_x64.exe "pacote/Revelio.exe"
+          cd pacote && zip -9 ../Revelio-Windows.zip "Revelio.exe"
 
       - name: Publicar na página de versões
         if: steps.version.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: Revelador de manuscritos ${{ steps.version.outputs.tag }}
+          name: Revelio — Revelador de manuscritos ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: |
-            Revelador-Windows.zip
-            dist/revelador-release.zip
+            Revelio-Windows.zip
+            dist/revelio-release.zip

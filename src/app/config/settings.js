@@ -13,4 +13,22 @@ export const SETTINGS = Object.freeze({
   storagePrefix: 'revelador:',
   jpegQuality: 0.92,
   reading: Object.freeze({ rulerHeight: 2.2, rulerShade: 0.55, loupeZoom: 3, loupeSize: 190 }),
+  /**
+   * Apoio ao projeto ("Pague-me um café"). Sem chave Pix e sem link, o botão não aparece.
+   * preview: true mostra uma faixa "em teste" na janela, para conferir antes de divulgar.
+   */
+  donation: Object.freeze({
+    /** Chave aleatória: não expõe e-mail, telefone nem CPF. */
+    pixKey: '6f4dc1bf-b344-4534-8d77-29891a5788d3',
+    /** Nome no código Pix (até 25 letras); o banco de quem doa mostra o nome completo do cadastro. */
+    receiverName: 'Lucas V de Oliveira',
+    /** Nome completo do recebedor, citado no aviso de doação. */
+    receiverLegalName: 'Lucas Vinicius de Oliveira',
+    /** Onde pedir ajuda em caso de doação por engano. Vazio omite o link. */
+    contactUrl: 'https://github.com/shuffleguy/revelio/issues',
+    city: 'Florianopolis',
+    /** Link opcional para quem está fora do Brasil (Ko-fi, Buy Me a Coffee). Vazio esconde o botão. */
+    internationalUrl: '',
+    preview: false,
+  }),
 });

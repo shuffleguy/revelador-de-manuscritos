@@ -22,7 +22,7 @@ npm run setup    # baixa os binários e o cliente do Neutralino (src/lib/neutral
 | `npm run lint` | ESLint. |
 | `npm run check` | Lint e testes. |
 | `npm run precache` | Gera `src/precache.js`, a lista de arquivos que o service worker guarda para uso offline (feito automaticamente na publicação). |
-| `npm run build` | Gera os executáveis em `dist/revelador/` (Windows, Mac e Linux). |
+| `npm run build` | Gera os executáveis em `dist/revelio/` (Windows, Mac e Linux). |
 
 O arquivo `index.html` não funciona aberto direto do disco (`file://`): módulos ES e o Web Worker precisam de um servidor. Use `npm run dev`.
 
@@ -35,7 +35,7 @@ Os testes ficam em `tests/unit` e cobrem a camada `domain`, a `ProcessingSession
 1. Atualize `version` em `package.json` e em `neutralino.config.json`, e registre as mudanças em `CHANGELOG.md`.
 2. Faça o commit e envie para `main`.
 
-O fluxo `release.yml` percebe que a versão ainda não foi publicada, roda lint e testes, gera os executáveis, cria a tag `vX.Y.Z` e publica `Revelador-Windows.zip` na página Releases. Enviar para `main` sem mudar a versão não gera nada. Também dá para rodar o fluxo à mão em **Actions → Gerar executáveis → Run workflow**.
+O fluxo `release.yml` percebe que a versão ainda não foi publicada, roda lint e testes, gera os executáveis, cria a tag `vX.Y.Z` e publica `Revelio-Windows.zip` na página Releases. Enviar para `main` sem mudar a versão não gera nada. Também dá para rodar o fluxo à mão em **Actions → Gerar executáveis → Run workflow**.
 
 ## Versão web (GitHub Pages)
 

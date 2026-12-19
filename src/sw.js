@@ -1,5 +1,5 @@
 /**
- * Service worker: deixa o Revelador funcionar offline depois da primeira visita.
+ * Service worker: deixa o Revelio funcionar offline depois da primeira visita.
  * A lista de arquivos e a versão vêm de precache.js, gerado por scripts/precache.mjs
  * a cada publicação; quando ela muda, o navegador instala a versão nova sozinho.
  */
@@ -9,7 +9,7 @@ try {
   self.PRECACHE = { version: 'dev', files: [] };
 }
 
-const CACHE = `revelador-${self.PRECACHE.version}`;
+const CACHE = `revelio-${self.PRECACHE.version}`;
 /** Sem lista gerada (desenvolvimento): sempre busca da rede primeiro, para não servir arquivos velhos. */
 const NETWORK_FIRST = self.PRECACHE.version === 'dev';
 
@@ -27,7 +27,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) {
-        if (key.startsWith('revelador-') && key !== CACHE) await caches.delete(key);
+        if (key.startsWith('revelio-') && key !== CACHE) await caches.delete(key);
       }
       await self.clients.claim();
     })(),

@@ -1,6 +1,7 @@
 import { Raster } from '../domain/imaging/Raster.js';
 import { isEffectivelyGray, toGrayRaster } from '../domain/imaging/color.js';
 import { rasterToRGBA } from '../domain/imaging/encode.js';
+import { clampRect, cropRaster } from '../domain/imaging/crop.js';
 import { Quad } from '../domain/geometry/Quad.js';
 import { warpPerspective } from '../domain/geometry/PerspectiveWarp.js';
 import { PageDetector } from '../domain/geometry/PageDetector.js';
@@ -16,6 +17,9 @@ import { FilterPipeline, createDefaultRegistry } from '../domain/filters/index.j
  */
 
 export const SIDES = Object.freeze(['previous', 'next']);
+
+/** Margem de contexto em volta da área do mosaico: os filtros olham a vizinhança de cada pixel. */
+const REGION_MARGIN = 160;
 
 /** Cor da sombra de cada vizinha: quanto cada canal escurece por unidade de tinta. */
 const GHOST_TINT = Object.freeze({ previous: [0, 1.7, 1.7], next: [1.7, 1.2, 0] });
@@ -54,6 +58,7 @@ export class ProcessingSession {
     this.gray = toGrayRaster(this.source).gray;
     this.backings = { previous: null, next: null };
     this.split = this.findFold();
+    this.warpCache = null;
     return { width, height, isColor: this.source.isColor, split: this.split };
   }
 
@@ -146,8 +151,45 @@ export class ProcessingSession {
   /** @param {GeometryDTO|null} geometry */
   renderOriginal(geometry) {
     this.requireDocument();
-    const out = geometry ? warpPerspective(this.source, toGeometry(geometry)) : this.source;
+    const out = this.warpedSource(geometry);
     return { width: out.width, height: out.height, rgba: rasterToRGBA(out) };
+  }
+
+  /**
+   * Mosaico: aplica vários tratamentos só a um pedaço da imagem já recortada.
+   * Processa a área com uma margem de contexto e devolve só a área pedida.
+   * @param {{geometry: GeometryDTO|null, rect: {x:number,y:number,width:number,height:number},
+   *   params: Record<string, Record<string, number|string>>, variants: {id:string, filters:string[]}[]}} request
+   * @returns {{rect: object, original: Frame, variants: (Frame & {id:string})[]}}
+   */
+  processRegion({ geometry, rect, params, variants }) {
+    this.requireDocument();
+    const page = this.warpedSource(geometry);
+    const area = clampRect(rect, page.width, page.height);
+    const padded = clampRect(
+      { x: area.x - REGION_MARGIN, y: area.y - REGION_MARGIN, width: area.width + 2 * REGION_MARGIN, height: area.height + 2 * REGION_MARGIN },
+      page.width,
+      page.height,
+    );
+    const piece = cropRaster(page, padded);
+    const inner = { x: area.x - padded.x, y: area.y - padded.y, width: area.width, height: area.height };
+    const frame = (raster) => ({ width: area.width, height: area.height, rgba: rasterToRGBA(cropRaster(raster, inner)) });
+    return {
+      rect: area,
+      original: frame(piece),
+      variants: variants.map(({ id, filters }) => {
+        const usable = filters.filter((f) => f !== 'verso');
+        return { id, ...frame(this.pipeline.run(piece, usable, params, { backings: [] }).raster) };
+      }),
+    };
+  }
+
+  /** Foto principal recortada pela geometria; guarda o último resultado (o mosaico pede várias vezes). */
+  warpedSource(geometry) {
+    if (!geometry) return this.source;
+    const key = JSON.stringify(geometry);
+    if (this.warpCache?.key !== key) this.warpCache = { key, raster: warpPerspective(this.source, toGeometry(geometry)) };
+    return this.warpCache.raster;
   }
 
   detectPages() {

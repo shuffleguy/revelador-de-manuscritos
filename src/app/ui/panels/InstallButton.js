@@ -8,7 +8,7 @@ export class InstallButton {
     installPrompt.onChange((available) => (button.hidden = !available));
     button.addEventListener('click', async () => {
       const accepted = await installPrompt.prompt();
-      if (accepted) controller.setStatus({ message: 'Revelador instalado. Ele abre pelo menu Iniciar, mesmo sem internet.' });
+      if (accepted) controller.setStatus({ message: 'Revelio instalado. Ele abre pelo menu Iniciar, mesmo sem internet.' });
     });
   }
 }

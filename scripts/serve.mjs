@@ -32,4 +32,4 @@ createServer(async (req, res) => {
     if (req.url.startsWith('/lib/neutralino/')) return res.writeHead(200, { 'Content-Type': types['.js'] }).end('');
     res.writeHead(404).end('Não encontrado');
   }
-}).listen(port, () => console.log(`Revelador em http://localhost:${port}`));
+}).listen(port, () => console.log(`Revelio em http://localhost:${port}`));

@@ -1,10 +1,10 @@
 {
-  "name": "revelador-de-manuscritos",
-  "version": "1.2.0",
+  "name": "revelio",
+  "version": "1.3.0",
   "private": true,
   "license": "UNLICENSED",
   "author": "Lucas Vinicius de Oliveira",
-  "description": "Realce, recorte, leitura e transcrição de fotos e microfilmes de documentos antigos. Funciona offline.",
+  "description": "Revelio — Revelador de manuscritos: Realce, recorte, leitura e transcrição de fotos e microfilmes de documentos antigos. Funciona offline.",
   "type": "module",
   "engines": {
     "node": ">=22"

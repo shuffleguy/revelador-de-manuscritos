@@ -14,7 +14,10 @@ export function createInitialState(defaultParams) {
     params: defaultParams,
     mode: 'filtros',
     crop: { applied: null, draft: null, editing: false },
-    view: { zoom: 1, split: 0, ghostOpacity: 0.6 },
+    /** tool: '' (nenhuma), 'brush' (pincel de realce) ou 'variants' (mosaico). */
+    view: { zoom: 1, split: 0, ghostOpacity: 0.6, tool: '' },
+    brush: { size: 36, erase: false, painted: false },
+    inspect: { open: false, busy: false, rect: null, originalUrl: '', tiles: [] },
     output: { width: 0, height: 0, lines: [], url: '', ghostUrl: '' },
     original: { url: '' },
     reading: {

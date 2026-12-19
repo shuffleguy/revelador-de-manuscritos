@@ -40,14 +40,15 @@ export class Viewer {
       for (const b of document.querySelectorAll('[data-zoom]')) b.setAttribute('aria-pressed', String(Number(b.dataset.zoom) === zoom));
     });
     store.select(
-      (s) => ({ split: s.view.split, editing: s.crop.editing }),
-      ({ split, editing }) => {
+      (s) => ({ split: s.view.split, editing: s.crop.editing, brush: s.view.tool === 'brush' }),
+      ({ split, editing, brush }) => {
         const show = !editing;
         this.original.hidden = !show;
-        this.original.style.clipPath = `inset(0 ${100 - split}% 0 0)`;
+        // Com o pincel, a foto original cobre tudo e a imagem tratada aparece só onde se pinta.
+        this.original.style.clipPath = brush ? 'none' : `inset(0 ${100 - split}% 0 0)`;
         this.divider.style.left = `${split}%`;
-        this.divider.hidden = !show || split === 0 || split === 100;
-        for (const l of this.labels) l.hidden = !show;
+        this.divider.hidden = !show || brush || split === 0 || split === 100;
+        for (const l of this.labels) l.hidden = !show || brush;
       },
     );
   }

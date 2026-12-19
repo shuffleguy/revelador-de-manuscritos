@@ -1,6 +1,6 @@
 # Arquitetura
 
-O Revelador é um aplicativo web sem framework. A mesma pasta `src/` é distribuída de duas formas: como aplicativo web instalável (PWA) no GitHub Pages, com service worker para uso offline, e como programa de computador com o [Neutralino](https://neutralino.js.org), que só abre uma janela e serve essa pasta. `infrastructure/platform` detecta o ambiente.
+O *Revelio* — Revelador de manuscritos é um aplicativo web sem framework. A mesma pasta `src/` é distribuída de duas formas: como aplicativo web instalável (PWA) no GitHub Pages, com service worker para uso offline, e como programa de computador com o [Neutralino](https://neutralino.js.org), que só abre uma janela e serve essa pasta. `infrastructure/platform` detecta o ambiente.
 
 ## Camadas
 
@@ -27,15 +27,17 @@ flowchart TB
 
 | Pasta | Responsabilidade | Depende de |
 |---|---|---|
-| `src/app/domain` | Processamento de imagem, filtros, geometria, alinhamento, detecção de linhas, âncoras da transcrição. Puro: sem DOM, sem rede, testável no Node. | nada fora de `domain` |
+| `src/app/domain` | Processamento de imagem, filtros, geometria, alinhamento, detecção de linhas, âncoras da transcrição, variantes do mosaico (`inspection`), código Pix (`donation`). Puro: sem DOM, sem rede, testável no Node. | nada fora de `domain` |
 | `src/app/services` | Casos de uso do processamento (`ProcessingSession`), transporte para o Worker (`ProcessingClient`), leitura de arquivos (`ImageLoader`). | `domain` |
 | `src/app/workers` | Roda a `ProcessingSession` fora da linha da interface. | `services`, `domain` |
-| `src/app/infrastructure` | Tudo que toca o ambiente: salvar arquivos, gerar PDF, `localStorage`, Neutralino. | APIs do navegador e da plataforma |
+| `src/app/infrastructure` | Tudo que toca o ambiente: salvar arquivos, gerar PDF, `localStorage` e cookie do tutorial (`TourMemory`), Neutralino. | APIs do navegador e da plataforma |
 | `src/app/controllers` | Orquestra as ações da pessoa usuária e atualiza o estado. | `services`, `infrastructure`, `domain`, `core` |
 | `src/app/ui` | Componentes da tela. Só leem o estado e chamam o controlador. | `core`, `controllers` (por injeção) |
 | `src/app/core` | `Store`, `EventEmitter`, `debounce`. | nada |
-| `src/app/config` | Receitas e configurações. | nada |
+| `src/app/config` | Receitas, configurações (inclui a chave Pix) e passos do tutorial (`tour.js`). | nada |
 | `src/app/main.js` | Raiz de composição: cria tudo e injeta as dependências. | todas |
+
+O pincel de realce (`ui/components/BrushLayer`) compõe a imagem tratada sobre a original por uma máscara em canvas, sem passar pelo Worker; o mosaico (`VariantInspector`) pede ao Worker `processRegion`, que processa só a área tocada, com margem de contexto.
 
 A regra de dependência aponta para dentro: `domain` não conhece ninguém, e a interface nunca chama o domínio diretamente.
 

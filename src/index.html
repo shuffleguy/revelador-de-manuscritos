@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Revelador de manuscritos</title>
+  <title>Revelio — Revelador de manuscritos</title>
   <meta name="claude:search" content="Ferramenta offline para ler fotos e microfilmes de documentos antigos, como assentos paroquiais. Filtros combináveis, remoção da tinta que atravessa o papel usando a página anterior e a seguinte do livro (alinhadas sozinhas, com sombra e ajuste manual), recorte, régua de leitura, lupa e transcrição com PDF. Visor escuro com painel em abas.">
   <meta name="author" content="Lucas Vinicius de Oliveira">
   <meta name="copyright" content="© 2026 Lucas Vinicius de Oliveira. Todos os direitos reservados.">
   <meta name="description" content="Realce, recorte, leitura e transcrição de fotos e microfilmes de documentos antigos. Funciona offline.">
   <meta name="theme-color" content="#231a15">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/base.css">
@@ -19,12 +20,14 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>Revelador de manuscritos</h1>
+    <h1><img class="brand-icon" src="assets/icons/icon-192.png" alt=""><span><em>Revelio</em> — Revelador de manuscritos</span></h1>
     <div class="topbar-actions">
+      <button class="button tour-help" id="open-tour" aria-label="Abrir o tutorial" title="Como usar">?</button>
       <button class="button" id="install-app" hidden>Instalar</button>
       <label class="button primary">Abrir foto<input id="open-front" type="file" accept="image/*"></label>
       <label class="button">Página anterior<input id="open-previous" type="file" accept="image/*"></label>
       <label class="button">Página seguinte<input id="open-next" type="file" accept="image/*"></label>
+      <button class="button coffee" id="donate" hidden>☕ Pague-me um café</button>
     </div>
   </header>
 
@@ -35,6 +38,9 @@
           <img id="result-image" alt="Imagem processada">
           <img id="ghost-image" alt="Sombra das páginas vizinhas" hidden>
           <img id="original-image" alt="Imagem original">
+          <canvas class="brush-layer" id="brush-layer" hidden aria-label="Área do pincel de realce"></canvas>
+          <div class="inspect-mark" id="inspect-mark" hidden></div>
+          <div class="brush-cursor" id="brush-cursor" hidden></div>
           <span class="tag before" id="label-before">antes</span>
           <span class="tag after" id="label-after">depois</span>
           <div class="divider" id="divider" hidden></div>
@@ -52,11 +58,22 @@
         <span class="toolbar-group">
           <button id="toggle-loupe" aria-pressed="false">Lupa</button>
           <button id="toggle-ruler" aria-pressed="false">Régua</button>
+          <button id="toggle-brush" aria-pressed="false">Pincel</button>
+          <button id="toggle-variants" aria-pressed="false">Variantes</button>
           <button data-zoom="1" aria-pressed="true">1×</button>
           <button data-zoom="2" aria-pressed="false">2×</button>
           <button data-zoom="4" aria-pressed="false">4×</button>
         </span>
       </div>
+      <div class="toolbar brush-bar" id="brush-bar" hidden>
+        <label for="brush-size">Tamanho</label>
+        <input id="brush-size" type="range" min="10" max="140" step="2" aria-label="Tamanho do pincel">
+        <span class="toolbar-group">
+          <button id="brush-erase" aria-pressed="false">Borracha</button>
+          <button id="brush-clear">Limpar</button>
+        </span>
+      </div>
+      <div class="inspector" id="inspector" hidden role="dialog" aria-label="Variantes do trecho"></div>
     </section>
 
     <aside class="panel">
@@ -132,6 +149,8 @@
       <button class="chip" id="save-image">Salvar imagem</button>
     </aside>
   </div>
+
+  <dialog class="donate-dialog" id="donate-dialog" aria-labelledby="donate-title"></dialog>
 
   <!-- Cliente do Neutralino: existe só no aplicativo de computador (gerado por "npm run setup"). -->
   <script src="lib/neutralino/neutralino.js" onerror="this.remove()"></script>

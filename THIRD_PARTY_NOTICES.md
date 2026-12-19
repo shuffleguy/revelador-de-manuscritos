@@ -9,3 +9,7 @@
 | [Pinyon Script](https://fonts.google.com/specimen/Pinyon+Script) — `src/assets/fonts` | Imagem de exemplo | SIL Open Font License 1.1 |
 
 Ferramentas usadas só no desenvolvimento (ESLint, `@neutralinojs/neu`) estão em `package.json`.
+
+## qrcode-generator 2.0.4
+
+`src/vendor/qrcode-generator.js` — gerador de QR Code de Kazuhiko Arase, sob a licença MIT (https://github.com/kazuhikoarase/qrcode-generator). "QR Code" é marca registrada da DENSO WAVE INCORPORATED.

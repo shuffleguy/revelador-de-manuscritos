@@ -1,5 +1,5 @@
 /*!
- * Revelador de manuscritos
+ * Revelio — Revelador de manuscritos
  * © 2026 Lucas Vinicius de Oliveira. Todos os direitos reservados.
  * Uso sujeito aos termos do arquivo LICENSE.
  */
@@ -22,6 +22,12 @@ import { Viewer } from './ui/components/Viewer.js';
 import { CropOverlay } from './ui/components/CropOverlay.js';
 import { ReadingRuler } from './ui/components/ReadingRuler.js';
 import { Loupe } from './ui/components/Loupe.js';
+import { BrushLayer } from './ui/components/BrushLayer.js';
+import { VariantInspector } from './ui/components/VariantInspector.js';
+import { InspectionToolbar } from './ui/panels/InspectionToolbar.js';
+import { GuidedTour } from './ui/components/GuidedTour.js';
+import { TourMemory } from './infrastructure/storage/TourMemory.js';
+import { TOUR_STEPS } from './config/tour.js';
 import { Tabs } from './ui/panels/Tabs.js';
 import { FilterPanel } from './ui/panels/FilterPanel.js';
 import { CropPanel } from './ui/panels/CropPanel.js';
@@ -31,6 +37,7 @@ import { TranscriptionPanel } from './ui/panels/TranscriptionPanel.js';
 import { StatusBar } from './ui/panels/StatusBar.js';
 import { FileControls } from './ui/panels/FileControls.js';
 import { InstallButton } from './ui/panels/InstallButton.js';
+import { DonationDialog } from './ui/panels/DonationDialog.js';
 import { createSampleDocument } from './sample/SampleDocument.js';
 
 const installPrompt = new InstallPrompt();
@@ -52,6 +59,10 @@ async function bootstrap() {
   new CropOverlay(store, controller);
   new ReadingRuler(store, controller, viewer);
   new Loupe(store);
+  const brushLayer = new BrushLayer(store, controller);
+  new VariantInspector(store, controller);
+  new InspectionToolbar(store, controller, brushLayer);
+  new GuidedTour(store, controller, TOUR_STEPS, new TourMemory()).startIfFirstVisit();
   new Tabs(store, controller);
   new FilterPanel(store, controller, registry);
   new VersoPanel(store, controller);
@@ -61,6 +72,7 @@ async function bootstrap() {
   new StatusBar(store, controller);
   new FileControls(controller);
   new InstallButton(installPrompt, controller);
+  new DonationDialog(SETTINGS.donation, controller);
 
   controller.setTip('Exemplo gerado pelo app, com texto fictício e página torta. Abra a sua foto acima.');
   await controller.loadImage(await createSampleDocument(), 'exemplo', true);
