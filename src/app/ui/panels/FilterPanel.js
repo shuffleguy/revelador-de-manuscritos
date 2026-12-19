@@ -1,6 +1,7 @@
 import { PRESETS } from '../../config/presets.js';
 import { SETTINGS } from '../../config/settings.js';
 import { byId, h, rangeField } from '../dom.js';
+import { effectiveLayout } from '../../state.js';
 
 /**
  * Lista de filtros gerada a partir do registro: cada filtro novo aparece
@@ -16,7 +17,7 @@ export class FilterPanel {
     byId('filter-list').append(...this.rows.map((r) => r.row));
     this.renderResolution();
     store.select(
-      (s) => ({ f: s.filters, c: s.document.isColor, d: s.diagnostics }),
+      (s) => ({ f: s.filters, c: s.document.isColor, d: s.diagnostics, l: s.layout }),
       () => this.update(),
     );
   }
@@ -70,13 +71,15 @@ export class FilterPanel {
   }
 
   update() {
-    const { filters, document: doc, diagnostics } = this.store.getState();
+    const state = this.store.getState();
+    const { filters, document: doc, diagnostics } = state;
+    const single = effectiveLayout(state) === 'single';
     for (const { filter, row, toggle, info } of this.rows) {
       const on = filters.includes(filter.id);
       row.hidden = filter.colorOnly && !doc.isColor;
       row.classList.toggle('on', on);
       toggle.setAttribute('aria-pressed', String(on));
-      info.textContent = filter.id === 'verso' && diagnostics.backing ? describeBackings(diagnostics.backing) : '';
+      info.textContent = filter.id === 'verso' && diagnostics.backing ? describeBackings(diagnostics.backing, single) : '';
     }
     for (const b of byId('presets').children) b.hidden = b.dataset.colorOnly === 'true' && !doc.isColor;
   }
@@ -85,9 +88,9 @@ export class FilterPanel {
 const SIDE_NAMES = { previous: 'Anterior', next: 'Seguinte' };
 
 /** Resumo do alinhamento de cada vizinha, para a linha de informação do filtro. */
-export function describeBackings(backing) {
+export function describeBackings(backing, single = false) {
   return Object.entries(backing)
-    .map(([side, t]) => `${SIDE_NAMES[side]}: ${describeTransform(t)}`)
+    .map(([side, t]) => `${single ? 'Outra face' : SIDE_NAMES[side]}: ${describeTransform(t)}`)
     .join(' · ');
 }
 

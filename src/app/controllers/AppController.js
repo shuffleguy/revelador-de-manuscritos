@@ -6,11 +6,12 @@ import { regionAround, variantsFor } from '../domain/inspection/variants.js';
 import { Quad } from '../domain/geometry/Quad.js';
 import { neighborLine, typicalLineSpacing } from '../domain/reading/LineDetector.js';
 import { ImageLoader, frameToBlob } from '../services/ImageLoader.js';
-import { createBackingState, hasBacking } from '../state.js';
+import { createBackingState, effectiveLayout, hasBacking, singleSide } from '../state.js';
 
 /** Lados das páginas vizinhas. */
 const SIDES = ['previous', 'next'];
 const SIDE_LABEL = { previous: 'página anterior', next: 'página seguinte' };
+const SINGLE_LABEL = 'outra face da folha';
 
 /**
  * Coordena casos de uso da interface (padrão Mediator / Controller).
@@ -37,6 +38,8 @@ export class AppController {
     this.sequence = 0;
     this.originalKey = '';
     this.inspectSequence = 0;
+    /** Sobe a cada foto aberta; uma abertura mais antiga que termina depois é descartada. */
+    this.documentToken = 0;
     /** Fornece a imagem com o pincel aplicado, quando houver (definido pela camada do pincel). */
     this.compositeProvider = null;
     this.scheduleProcess = debounce(() => this.process(), SETTINGS.processDebounceMs);
@@ -59,6 +62,7 @@ export class AppController {
         bp: s.backing.previous,
         bn: s.backing.next,
         g: s.backing.ghost,
+        l: effectiveLayout(s),
       }),
       () => this.scheduleProcess(),
       { immediate: false },
@@ -67,30 +71,64 @@ export class AppController {
 
   // ---------- documentos ----------
 
-  /** @param {File} file */
+  /**
+   * Abre outra foto. Antes, limpa tudo o que pertencia à anterior, para quem vê documentos um
+   * atrás do outro sem recarregar a página. Se outra foto for aberta enquanto esta ainda
+   * carrega, vale a última escolhida.
+   * @param {File} file
+   */
   async openDocument(file) {
+    const token = ++this.documentToken;
     const image = await ImageLoader.fromFile(file);
-    await this.loadImage(image, file.name, false);
+    if (token !== this.documentToken) return;
+    this.resetForNewDocument();
+    await this.loadImage(image, file.name, false, false, token);
+  }
+
+  /**
+   * Zera o que é de cada documento: fotos de trás, tipo de foto escolhido à mão, pincel,
+   * mosaico, sombra, régua, ampliação e avisos. Filtros e receitas continuam, para quem
+   * lê várias páginas do mesmo livro com o mesmo tratamento.
+   */
+  resetForNewDocument() {
+    this.closeInspect();
+    this.sequence++; // descarta um processamento da foto anterior que ainda esteja em andamento
+    this.store.setState({
+      layout: { mode: 'auto' },
+      backing: { ghost: false },
+      view: { tool: '', split: 0, zoom: 1 },
+      brush: { painted: false, erase: false },
+      reading: { rulerY: 0, loupeOn: false },
+      filters: this.state.filters.filter((f) => f !== 'verso'),
+    });
+    this.store.replace('diagnostics', {});
+    this.setStatus({ tip: '' });
   }
 
   /** @param {CanvasImageSource & {width:number,height:number}} image */
-  async loadImage(image, name, isSample, keepBackings = false) {
+  async loadImage(image, name, isSample, keepBackings = false, token = this.documentToken) {
     this.setStatus({ busy: true, message: 'Carregando imagem…', tip: isSample ? this.state.status.tip : '' });
     this.sourceImage = image;
     this.alignedSides.clear();
     if (!keepBackings) this.backingImages = { previous: null, next: null };
     const { width, height, rgba } = ImageLoader.toRGBA(image, this.state.resolution);
     const info = await this.processing.loadDocument(width, height, rgba);
+    if (token !== this.documentToken) return;
     for (const side of SIDES) {
       const img = this.backingImages[side];
       if (img) await this.processing.loadBacking(side, ImageLoader.toMirroredGray(img, width, height));
     }
+    if (token !== this.documentToken) return;
     const selection = new FilterSelection(this.registry, this.state.filters).without((f) => f.colorOnly && !info.isColor);
     this.originalKey = '';
+    // A sombra pertence à foto anterior: libera a imagem dela antes de esquecer o endereço.
+    const oldGhost = this.state.output.ghostUrl;
+    if (oldGhost) setTimeout(() => URL.revokeObjectURL(oldGhost), 1000);
     const backing = keepBackings ? this.state.backing : { ...this.state.backing, previous: createBackingState(), next: createBackingState() };
     this.store.setState({
-      document: { name, width, height, isColor: info.isColor, loaded: true, isSample },
+      document: { id: keepBackings ? this.state.document.id : this.state.document.id + 1, name, width, height, isColor: info.isColor, loaded: true, isSample },
       backing,
+      layout: { detected: info.layout },
       filters: selection.toArray(),
       crop: { applied: null, draft: null, editing: false },
       output: { width: 0, height: 0, lines: [], url: this.state.output.url, ghostUrl: '' },
@@ -107,10 +145,15 @@ export class AppController {
    */
   async openBacking(side, file) {
     if (!this.state.document.loaded) return;
+    const token = this.documentToken;
     const image = await ImageLoader.fromFile(file);
+    // A foto principal mudou enquanto esta carregava: ela não pertence mais ao documento aberto.
+    if (token !== this.documentToken) return;
     const { width, height } = this.state.document;
-    this.setStatus({ busy: true, message: `Preparando a ${SIDE_LABEL[side]}…` });
+    const label = effectiveLayout(this.state) === 'single' ? SINGLE_LABEL : SIDE_LABEL[side];
+    this.setStatus({ busy: true, message: `Preparando a ${label}…` });
     await this.processing.loadBacking(side, ImageLoader.toMirroredGray(image, width, height));
+    if (token !== this.documentToken) return;
     this.backingImages[side] = image;
     this.alignedSides.delete(side);
     const filters = new FilterSelection(this.registry, this.state.filters);
@@ -118,7 +161,11 @@ export class AppController {
       backing: { [side]: { ...createBackingState(), loaded: true, name: file.name } },
       filters: (filters.has('verso') ? filters : filters.toggle('verso')).toArray(),
     });
-    this.setTip(this.registry.get('verso').description);
+    this.setTip(
+      effectiveLayout(this.state) === 'single'
+        ? 'A outra face foi espelhada e posta atrás da página inteira. Confira e ajuste na aba Verso.'
+        : `A ${SIDE_LABEL[side]} foi espelhada e posta atrás do lado ${side === 'previous' ? 'esquerdo' : 'direito'}. Confira e ajuste na aba Verso.`,
+    );
   }
 
   async removeBacking(side) {
@@ -136,6 +183,27 @@ export class AppController {
   resetBackingAdjust(side) {
     const { loaded, name, mode } = this.state.backing[side];
     this.store.setState({ backing: { [side]: { ...createBackingState(), loaded, name, mode } } });
+  }
+
+  /**
+   * Livro aberto, página única ou automático. Na página única, uma só foto (a outra face da
+   * folha) age na largura inteira; no livro aberto, anterior e seguinte agem cada uma numa metade.
+   * @param {'auto'|'spread'|'single'} mode
+   */
+  setLayout(mode) {
+    this.alignedSides.clear();
+    this.store.setState({ layout: { mode } });
+    const single = effectiveLayout(this.state) === 'single';
+    this.setTip(
+      single
+        ? 'Página única: a outra face da folha é espelhada e aplicada na página inteira.'
+        : 'Livro aberto: a página anterior age na metade esquerda e a seguinte na direita.',
+    );
+  }
+
+  /** Lado usado pela outra face na página única. */
+  singleSide() {
+    return singleSide(this.state);
   }
 
   setGhost(on) {
@@ -181,7 +249,7 @@ export class AppController {
     const withBacking = hasBacking(this.state);
     const filters = preset.filters.filter((f) => f !== 'verso' || withBacking);
     this.store.setState({ filters });
-    this.setTip(preset.filters.includes('verso') && !withBacking ? 'Abra a página anterior ou a seguinte (aba Verso) para incluir a remoção do verso.' : '');
+    this.setTip(preset.filters.includes('verso') && !withBacking ? 'Abra a outra face da folha, ou as páginas vizinhas num livro aberto (aba Verso), para incluir a remoção do verso.' : '');
   }
 
   // ---------- processamento ----------
@@ -192,8 +260,11 @@ export class AppController {
     const seq = ++this.sequence;
     const geometry = s.crop.editing ? null : s.crop.applied;
     const usesBacking = s.filters.includes('verso') || s.backing.ghost;
-    const pending = SIDES.filter((side) => s.backing[side].loaded && s.backing[side].mode === 'auto' && !this.alignedSides.has(side));
-    this.setStatus({ busy: true, message: usesBacking && pending.length ? 'Alinhando as páginas vizinhas…' : 'Processando…' });
+    const layout = effectiveLayout(s);
+    const active = layout === 'single' ? [singleSide(s)] : SIDES;
+    const pending = active.filter((side) => s.backing[side].loaded && s.backing[side].mode === 'auto' && !this.alignedSides.has(side));
+    const aligning = layout === 'single' ? 'Alinhando a outra face da folha…' : 'Alinhando as páginas vizinhas…';
+    this.setStatus({ busy: true, message: usesBacking && pending.length ? aligning : 'Processando…' });
     const t0 = performance.now();
     try {
       const result = await this.processing.process({
@@ -202,13 +273,18 @@ export class AppController {
         geometry,
         backing: this.backingRequest(),
         ghost: s.backing.ghost && hasBacking(s),
+        layout,
       });
       if (seq !== this.sequence) return;
       if (usesBacking) pending.forEach((side) => this.alignedSides.add(side));
-      const ghostUrl = result.ghost ? URL.createObjectURL(await frameToBlob(result.ghost, SETTINGS.jpegQuality)) : '';
+      // Codifica antes de trocar: se um processamento mais novo terminar nesse meio-tempo,
+      // este é descartado sem criar endereços de imagem que ficariam sem dono.
+      const ghostBlob = result.ghost ? await frameToBlob(result.ghost, SETTINGS.jpegQuality) : null;
+      const blob = await frameToBlob(result, SETTINGS.jpegQuality);
+      if (seq !== this.sequence) return;
+      const ghostUrl = ghostBlob ? URL.createObjectURL(ghostBlob) : '';
       const prevGhost = this.state.output.ghostUrl;
       if (prevGhost) setTimeout(() => URL.revokeObjectURL(prevGhost), 1000);
-      const blob = await frameToBlob(result, SETTINGS.jpegQuality);
       this.lastResult = { blob, width: result.width, height: result.height };
       const prevUrl = this.state.output.url;
       const sizeChanged = result.width !== this.state.output.width || result.height !== this.state.output.height;
@@ -220,7 +296,7 @@ export class AppController {
       if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 1000);
       await this.refreshOriginal(geometry);
       const ms = performance.now() - t0;
-      const extra = result.diagnostics.needsVerso ? ' · abra a página anterior ou a seguinte (aba Verso)' : '';
+      const extra = result.diagnostics.needsVerso ? ' · abra a foto de trás na aba Verso' : '';
       this.setStatus({ busy: false, message: `${result.width} × ${result.height} px · ${formatMs(ms)}${extra}` });
     } catch (e) {
       if (seq === this.sequence) this.setStatus({ busy: false, message: `Não foi possível processar: ${e.message}` });
@@ -371,7 +447,11 @@ export class AppController {
         result.variants.map(async (frame, i) => ({ ...variants[i], url: await toUrl(frame) })),
       );
       const originalUrl = await toUrl(result.original);
-      if (seq !== this.inspectSequence) return;
+      if (seq !== this.inspectSequence) {
+        // O mosaico foi fechado ou trocado enquanto era montado: libera as imagens já criadas.
+        for (const url of [originalUrl, ...tiles.map((t) => t.url)]) URL.revokeObjectURL(url);
+        return;
+      }
       this.revokeInspect();
       this.store.replace('inspect', { open: true, busy: false, rect: result.rect, originalUrl, tiles });
     } catch (e) {

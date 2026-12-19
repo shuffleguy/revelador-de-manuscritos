@@ -38,6 +38,8 @@ export class BrushLayer {
       },
     );
     store.select((s) => ({ w: s.output.width, h: s.output.height }), ({ w, h }) => this.resize(w, h));
+    // Outra foto aberta (mesmo com o mesmo tamanho): a pintura da anterior não vale mais.
+    store.select((s) => s.document.id, () => this.clear(), { immediate: false });
     this.result.addEventListener('load', () => this.schedule());
 
     canvas.addEventListener('pointerdown', (e) => {

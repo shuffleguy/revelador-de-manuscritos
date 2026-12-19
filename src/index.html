@@ -25,8 +25,8 @@
       <button class="button tour-help" id="open-tour" aria-label="Abrir o tutorial" title="Como usar">?</button>
       <button class="button" id="install-app" hidden>Instalar</button>
       <label class="button primary">Abrir foto<input id="open-front" type="file" accept="image/*"></label>
-      <label class="button">Página anterior<input id="open-previous" type="file" accept="image/*"></label>
-      <label class="button">Página seguinte<input id="open-next" type="file" accept="image/*"></label>
+      <label class="button" id="open-previous-label"><span>Página anterior</span><input id="open-previous" type="file" accept="image/*"></label>
+      <label class="button" id="open-next-label"><span>Página seguinte</span><input id="open-next" type="file" accept="image/*"></label>
       <button class="button coffee" id="donate" hidden>☕ Pague-me um café</button>
     </div>
   </header>
@@ -94,12 +94,21 @@
       </section>
 
       <section data-panel="verso" hidden>
-        <p class="tip">Num livro aberto, a tinta que atravessa a página esquerda vem da página direita da foto <b>anterior</b>, e a que atravessa a página direita vem da página esquerda da foto <b>seguinte</b>. O app espelha cada uma, põe atrás do lado certo e alinha sozinho.</p>
+        <div class="inline-field layout-field">
+          <label for="layout-mode">Tipo de foto</label>
+          <select id="layout-mode">
+            <option value="auto">Automático</option>
+            <option value="spread">Livro aberto (duas páginas)</option>
+            <option value="single">Página única</option>
+          </select>
+        </div>
+        <p class="tip" id="layout-detected"></p>
+        <p class="tip" id="verso-explain"></p>
         <div id="backing-cards"></div>
         <div class="backing-ghost">
           <button class="switch" id="ghost-toggle" aria-pressed="false">Mostrar sombra das vizinhas</button>
           <div class="fields" id="ghost-fields"></div>
-          <p class="tip">Vermelho: página anterior. Azul: página seguinte. A sombra deve cair exatamente sobre os riscos atravessados; se não cair, ajuste à mão.</p>
+          <p class="tip" id="ghost-explain"></p>
         </div>
       </section>
 

@@ -17,9 +17,45 @@ import { FilterPipeline, createDefaultRegistry } from '../domain/filters/index.j
  */
 
 export const SIDES = Object.freeze(['previous', 'next']);
+/**
+ * Tipo de foto: 'spread' é um livro aberto (duas páginas, cada vizinha age numa metade);
+ * 'single' é uma página única (a outra face da folha age na largura inteira).
+ */
+export const LAYOUTS = Object.freeze(['spread', 'single']);
 
 /** Margem de contexto em volta da área do mosaico: os filtros olham a vizinhança de cada pixel. */
 const REGION_MARGIN = 160;
+
+/**
+ * Sombra da dobra de um livro aberto: uma faixa vertical mais escura perto do meio da foto.
+ * Compara a média de cada coluna (no miolo da altura) com a mediana das colunas em volta.
+ * Devolve a posição da dobra, ou 0 se não houver.
+ */
+export function findGutter(gray, width, height) {
+  if (width < 40 || height < 40) return 0;
+  const y0 = Math.round(height * 0.2);
+  const y1 = Math.round(height * 0.8);
+  const cols = new Float32Array(width);
+  for (let y = y0; y < y1; y++) for (let x = 0; x < width; x++) cols[x] += gray[y * width + x];
+  for (let x = 0; x < width; x++) cols[x] /= y1 - y0;
+  const r = Math.max(2, Math.round(width * 0.01));
+  const smooth = new Float32Array(width);
+  for (let x = 0; x < width; x++) {
+    let s = 0, n = 0;
+    for (let k = Math.max(0, x - r); k <= Math.min(width - 1, x + r); k++) (s += cols[k]), n++;
+    smooth[x] = s / n;
+  }
+  let best = Infinity, at = 0;
+  for (let x = Math.round(width * 0.35); x <= Math.round(width * 0.65); x++) if (smooth[x] < best) (best = smooth[x]), (at = x);
+  const around = [];
+  for (let x = Math.round(width * 0.15); x <= Math.round(width * 0.85); x++) if (Math.abs(x - at) > width * 0.08) around.push(smooth[x]);
+  around.sort((a, b) => a - b);
+  const median = around[Math.floor(around.length / 2)] || 0;
+  if (!median) return 0;
+  const depth = best / median;
+  const landscape = width > height * 1.1;
+  return depth < 0.85 || (landscape && depth < 0.93) ? at : 0;
+}
 
 /** Cor da sombra de cada vizinha: quanto cada canal escurece por unidade de tinta. */
 const GHOST_TINT = Object.freeze({ previous: [0, 1.7, 1.7], next: [1.7, 1.2, 0] });
@@ -41,10 +77,14 @@ export class ProcessingSession {
     this.source = null;
     /** @type {Float32Array|null} */
     this.gray = null;
-    /** @type {Record<Side, BackingPageAligner|null>} */
-    this.backings = { previous: null, next: null };
+    /** Fotos vizinhas já espelhadas, guardadas para montar o alinhador de cada tipo de foto. */
+    this.backingGray = { previous: null, next: null };
+    /** Alinhadores por lado e tipo de foto ("previous:spread"...), criados quando usados. */
+    this.aligners = new Map();
     /** Posição da dobra entre as duas páginas da foto principal. */
     this.split = 0;
+    /** Tipo de foto detectado ao abrir: livro aberto ou página única. */
+    this.detectedLayout = 'spread';
   }
 
   /**
@@ -56,21 +96,31 @@ export class ProcessingSession {
     const rgb = Raster.fromRGBA(width, height, rgba);
     this.source = isEffectivelyGray(rgb) ? toGrayRaster(rgb) : rgb;
     this.gray = toGrayRaster(this.source).gray;
-    this.backings = { previous: null, next: null };
-    this.split = this.findFold();
+    this.backingGray = { previous: null, next: null };
+    this.aligners.clear();
+    const { split, layout } = this.detectLayout();
+    this.split = split;
+    this.detectedLayout = layout;
     this.warpCache = null;
-    return { width, height, isColor: this.source.isColor, split: this.split };
+    return { width, height, isColor: this.source.isColor, split, layout };
   }
 
-  /** Dobra do livro: entre as duas páginas detectadas, ou o meio da foto. */
-  findFold() {
+  /**
+   * Livro aberto ou página única? Com duas páginas detectadas, a dobra fica entre elas;
+   * com uma só (ou nenhuma, numa foto muito justa), é página única.
+   */
+  detectLayout() {
     const { width, height } = this.source;
     const pages = this.pageDetector.detectPages(this.gray, width, height);
-    if (pages.length < 2) return Math.round(width / 2);
+    if (pages.length < 2) {
+      // Uma página só detectada: ainda pode ser livro aberto, se houver a sombra da dobra no meio.
+      const fold = findGutter(this.gray, width, height);
+      return fold ? { split: fold, layout: 'spread' } : { split: Math.round(width / 2), layout: 'single' };
+    }
     const [left, right] = [pages[0].corners, pages[pages.length - 1].corners];
     const leftEdge = Math.max(left[1][0], left[2][0]);
     const rightEdge = Math.min(right[0][0], right[3][0]);
-    return Math.round((leftEdge + rightEdge) / 2);
+    return { split: Math.round((leftEdge + rightEdge) / 2), layout: 'spread' };
   }
 
   /**
@@ -81,16 +131,38 @@ export class ProcessingSession {
     this.requireDocument();
     if (!SIDES.includes(side)) throw new RangeError(`Lado desconhecido: ${side}`);
     if (mirroredGray.length !== this.gray.length) throw new RangeError('Página vizinha com tamanho diferente');
-    const { width, height } = this.source;
-    const range = side === 'previous' ? { xFrom: 0, xTo: this.split } : { xFrom: this.split, xTo: width };
-    this.backings[side] = new BackingPageAligner(this.gray, mirroredGray, width, height, range);
+    this.backingGray[side] = mirroredGray;
+    for (const layout of LAYOUTS) this.aligners.delete(`${side}:${layout}`);
     return { side, split: this.split };
   }
 
   /** @param {Side} side */
   removeBacking(side) {
-    this.backings[side] = null;
+    this.backingGray[side] = null;
+    for (const layout of LAYOUTS) this.aligners.delete(`${side}:${layout}`);
     return { side };
+  }
+
+  /**
+   * Vizinhas que valem para o tipo de foto. No livro aberto, cada uma na sua metade; na página
+   * única, só uma (a anterior, se houver, senão a seguinte), na largura inteira.
+   * @param {'spread'|'single'} layout
+   */
+  activeSides(layout) {
+    const loaded = SIDES.filter((side) => this.backingGray[side]);
+    return layout === 'single' ? loaded.slice(0, 1) : loaded;
+  }
+
+  /** Alinhador da vizinha para o tipo de foto; guardado para os ajustes seguintes serem rápidos. */
+  alignerFor(side, layout) {
+    const key = `${side}:${layout}`;
+    if (!this.aligners.has(key)) {
+      const { width, height } = this.source;
+      const range =
+        layout === 'single' ? { xFrom: 0, xTo: width } : side === 'previous' ? { xFrom: 0, xTo: this.split } : { xFrom: this.split, xTo: width };
+      this.aligners.set(key, new BackingPageAligner(this.gray, this.backingGray[side], width, height, range));
+    }
+    return this.aligners.get(key);
   }
 
   /**
@@ -100,12 +172,13 @@ export class ProcessingSession {
    * @param {GeometryDTO|null} request.geometry
    * @param {Partial<Record<Side, object>>} [request.backing] ajuste de cada vizinha
    * @param {boolean} [request.ghost] devolver também a sombra das vizinhas
+   * @param {'spread'|'single'} [request.layout] tipo de foto (padrão: o detectado ao abrir)
    * @returns {Frame & {lines:number[], diagnostics:Record<string,unknown>, ghost: Frame|null}}
    */
-  process({ filters, params, geometry, backing = {}, ghost = false }) {
+  process({ filters, params, geometry, backing = {}, ghost = false, layout = this.detectedLayout }) {
     this.requireDocument();
     const needsBackings = filters.includes('verso') || ghost;
-    const resolved = needsBackings ? this.resolveBackings(backing) : [];
+    const resolved = needsBackings ? this.resolveBackings(backing, layout) : [];
     const { raster, diagnostics } = this.pipeline.run(this.source, filters, params, { backings: resolved.map((r) => r.result) });
     if (resolved.length) diagnostics.backing = Object.fromEntries(resolved.map((r) => [r.side, r.result.transform]));
     const geo = geometry ? toGeometry(geometry) : null;
@@ -119,24 +192,25 @@ export class ProcessingSession {
       rgba: rasterToRGBA(output),
       lines,
       diagnostics,
-      ghost: ghost && resolved.length ? this.renderGhost(resolved, geo) : null,
+      ghost: ghost && resolved.length ? this.renderGhost(resolved, geo, layout) : null,
     };
   }
 
-  /** Alinha (ou reaproveita o alinhamento de) cada vizinha carregada. */
-  resolveBackings(adjustments) {
-    return SIDES.filter((side) => this.backings[side]).map((side) => ({
+  /** Alinha (ou reaproveita o alinhamento de) cada vizinha que vale para o tipo de foto. */
+  resolveBackings(adjustments, layout = this.detectedLayout) {
+    return this.activeSides(layout).map((side) => ({
       side,
-      result: this.backings[side].resolve(adjustments[side] || {}),
+      result: this.alignerFor(side, layout).resolve(adjustments[side] || {}),
     }));
   }
 
   /** Sombra das vizinhas: branco onde não há tinta, vermelho (anterior) e azul (seguinte). */
-  renderGhost(resolved, geometry) {
+  renderGhost(resolved, geometry, layout = this.detectedLayout) {
     const { width, height } = this.source;
     const channels = [0, 1, 2].map(() => new Float32Array(width * height).fill(255));
     for (const { side, result } of resolved) {
-      const tint = GHOST_TINT[side];
+      // Na página única, a outra face aparece sempre em vermelho, qualquer que seja o botão usado.
+      const tint = GHOST_TINT[layout === 'single' ? 'previous' : side];
       for (let i = 0; i < result.ink.length; i++) {
         const v = result.ink[i];
         if (!v) continue;

@@ -105,8 +105,39 @@ test('a sessão aceita página anterior e seguinte e devolve a sombra', () => {
   session.loadDocument(400, 300, rgba);
   session.loadBacking('previous', new Float32Array(400 * 300).fill(220));
   session.loadBacking('next', new Float32Array(400 * 300).fill(220));
-  const result = session.process({ filters: [], params: {}, geometry: null, backing: { previous: { mode: 'manual' }, next: { mode: 'manual' } }, ghost: true });
+  const result = session.process({ filters: [], params: {}, geometry: null, backing: { previous: { mode: 'manual' }, next: { mode: 'manual' } }, ghost: true, layout: 'spread' });
   assert.equal(result.ghost.rgba.length, 400 * 300 * 4);
   assert.deepEqual(Object.keys(result.diagnostics.backing).sort(), ['next', 'previous']);
   assert.throws(() => session.loadBacking('outro', new Float32Array(400 * 300)), /Lado desconhecido/);
+});
+
+test('página única: a outra face age na largura inteira; livro aberto: cada vizinha numa metade', async () => {
+  const { ProcessingSession } = await import('../../src/app/services/ProcessingSession.js');
+  const W = 400, H = 300;
+  // Página clara com riscos escuros em toda a largura.
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const back = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    const ink = y % 30 < 3 && x % 17 < 9;
+    const v = ink ? 150 : 220;
+    rgba.set([v, v, v, 255], i * 4);
+    back[i] = ink ? 90 : 230;
+  }
+  const s = new ProcessingSession();
+  const info = s.loadDocument(W, H, rgba);
+  assert.ok(['single', 'spread'].includes(info.layout));
+  s.loadBacking('next', back.slice());
+  const ghost = (layout) => s.process({ filters: [], params: {}, geometry: null, backing: { next: { mode: 'manual' } }, ghost: true, layout }).ghost;
+  const tinted = (frame, x0, x1) => {
+    let n = 0;
+    for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 4; if (frame.rgba[i] !== frame.rgba[i + 2]) n++; }
+    return n;
+  };
+  const single = ghost('single');
+  assert.ok(tinted(single, 0, W * 0.4) > 0, 'na página única, a metade esquerda também recebe a outra face');
+  assert.ok(tinted(single, W * 0.6, W) > 0);
+  const spread = ghost('spread');
+  assert.equal(tinted(spread, 0, Math.round(W * 0.4)), 0, 'no livro aberto, a seguinte não age na metade esquerda');
+  assert.ok(tinted(spread, W * 0.6, W) > 0);
 });

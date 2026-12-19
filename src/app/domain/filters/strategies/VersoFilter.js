@@ -1,8 +1,9 @@
 import { Filter, range } from '../Filter.js';
 
 /**
- * Apaga a tinta das páginas vizinhas que atravessou o papel.
- * Recebe no contexto a tinta já alinhada de cada vizinha (anterior e seguinte).
+ * Apaga a tinta que atravessou o papel.
+ * Recebe no contexto a tinta já alinhada de cada foto de trás: a outra face (página única)
+ * ou a anterior e a seguinte (livro aberto), cada uma já limitada à área em que age.
  */
 export class VersoFilter extends Filter {
   constructor() {
@@ -10,7 +11,7 @@ export class VersoFilter extends Filter {
       id: 'verso',
       label: 'Tirar tinta do verso',
       description:
-        'Coloca a página anterior atrás do lado esquerdo e a seguinte atrás do lado direito, alinha e clareia a tinta que atravessou o papel. Ajuste na aba Verso.',
+        'Clareia a tinta que atravessou o papel usando as fotos de trás: a outra face da folha, numa página única, ou a página anterior e a seguinte, num livro aberto. Ajuste na aba Verso.',
       params: [range('strength', 'Força', 0, 1.2, 0.05, 0.55), range('minConfidence', 'Só onde alinhou', 0.1, 0.6, 0.05, 0.3)],
     });
   }

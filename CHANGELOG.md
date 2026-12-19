@@ -2,6 +2,17 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.5.0] — 2026-12-19
+
+### Adicionado
+- **Página única ou livro aberto**: o app reconhece o tipo de foto (duas páginas detectadas ou a sombra da dobra no meio) e, na aba Verso, permite trocar em **Tipo de foto**. Numa página única (carta, folha avulsa), basta a foto da **outra face da folha**, que age na página inteira; o botão do topo passa a se chamar **Outra face**. No livro aberto, nada muda: a anterior age na metade esquerda e a seguinte na direita. Abrir as duas vizinhas no automático indica livro aberto.
+
+### Corrigido
+- Numa página única com só uma foto de trás, a tinta do verso era tirada de apenas metade da página.
+- Ao abrir outra foto sem recarregar a página, sobravam coisas do documento anterior: a pintura do pincel (em fotos do mesmo tamanho), o quadro das variantes, o tipo de foto escolhido à mão e a sombra das vizinhas. Agora tudo isso é zerado a cada **Abrir foto**; filtros e receitas continuam.
+- Uma foto aberta logo depois de outra podia ser substituída pela anterior, se esta terminasse de carregar por último; e uma foto de trás ainda carregando podia ir parar no documento novo. Agora vale sempre a última escolha.
+- Imagens temporárias (sombra das vizinhas e mosaico fechado durante a montagem) não eram liberadas ao trocar de documento, e a memória crescia a cada troca.
+
 ## [1.4.0] — 2026-12-19
 
 ### Alterado

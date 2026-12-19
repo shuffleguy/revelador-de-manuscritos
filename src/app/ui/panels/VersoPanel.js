@@ -1,15 +1,29 @@
 import { byId, h, rangeField } from '../dom.js';
 import { describeTransform } from './FilterPanel.js';
+import { effectiveLayout, singleSide } from '../../state.js';
 
-/** Textos de cada lado. */
+/** Textos de cada lado, no livro aberto. */
 const SIDES = [
   { side: 'previous', title: 'Página anterior', where: 'atrás do lado esquerdo' },
   { side: 'next', title: 'Página seguinte', where: 'atrás do lado direito' },
 ];
+const SINGLE = { title: 'Outra face da folha', where: 'atrás da página inteira' };
+const LAYOUT_NAME = { spread: 'livro aberto', single: 'página única' };
+
+const EXPLAIN = {
+  spread:
+    'Num livro aberto, a tinta que atravessa a página esquerda vem da página direita da foto <b>anterior</b>, e a que atravessa a página direita vem da página esquerda da foto <b>seguinte</b>. O app espelha cada uma, põe atrás do lado certo e alinha sozinho.',
+  single:
+    'Numa página única (uma carta, uma folha avulsa ou a foto de uma só página do livro), a tinta que atravessa vem da <b>outra face da mesma folha</b>. Abra a foto dessa face: o app a espelha, põe atrás da página inteira e alinha sozinho.',
+};
+const GHOST = {
+  spread: 'Vermelho: página anterior. Azul: página seguinte. A sombra deve cair exatamente sobre os riscos atravessados; se não cair, ajuste à mão.',
+  single: 'A sombra vermelha é a outra face da folha. Ela deve cair exatamente sobre os riscos atravessados; se não cair, ajuste à mão.',
+};
 
 /**
- * Aba Verso: abre as páginas vizinhas, escolhe alinhamento automático ou manual,
- * ajusta à mão e mostra a sombra.
+ * Aba Verso: escolhe o tipo de foto (livro aberto ou página única), abre as fotos de trás,
+ * escolhe alinhamento automático ou manual, ajusta à mão e mostra a sombra.
  */
 export class VersoPanel {
   constructor(store, controller) {
@@ -18,10 +32,20 @@ export class VersoPanel {
     this.cards = SIDES.map((info) => this.renderCard(info));
     byId('backing-cards').append(...this.cards.map((c) => c.root));
     this.renderGhostControls();
+    this.renderLayoutControls();
     store.select(
-      (s) => ({ p: s.backing.previous, n: s.backing.next, d: s.diagnostics }),
+      (s) => ({ p: s.backing.previous, n: s.backing.next, d: s.diagnostics, l: s.layout }),
       () => this.update(),
     );
+  }
+
+  renderLayoutControls() {
+    const select = /** @type {HTMLSelectElement} */ (byId('layout-mode'));
+    select.addEventListener('change', () => this.controller.setLayout(/** @type {any} */ (select.value)));
+    this.layoutSelect = select;
+    // Botões do topo: na página única só há uma foto de trás.
+    this.headerPrevious = byId('open-previous-label');
+    this.headerNext = byId('open-next-label');
   }
 
   renderCard({ side, title, where }) {
@@ -59,15 +83,18 @@ export class VersoPanel {
       info,
       h('div', { className: 'chips' }, reset, remove),
     );
+    const titleText = h('span', {}, title);
+    const whereText = h('small', {}, where);
+    const markEl = h('span', { className: `mark ${side}` });
     const root = h(
       'div',
       { className: 'backing' },
-      h('h3', {}, h('span', { className: `mark ${side}` }), title, h('small', {}, where)),
+      h('h3', {}, markEl, titleText, whereText),
       fileName,
       h('div', { className: 'chips' }, open),
       controls,
     );
-    return { side, root, fileName, mode, sliders, info, controls, open };
+    return { side, root, fileName, mode, sliders, info, controls, open, titleText, whereText, markEl, title, where };
   }
 
   renderGhostControls() {
@@ -91,8 +118,32 @@ export class VersoPanel {
   }
 
   update() {
-    const { backing, diagnostics } = this.store.getState();
+    const state = this.store.getState();
+    const { backing, diagnostics, layout } = state;
+    const current = effectiveLayout(state);
+    const single = current === 'single';
+    const singleSideKey = singleSide(state);
+
+    if (this.layoutSelect.value !== layout.mode) this.layoutSelect.value = layout.mode;
+    this.layoutSelect.options[0].textContent = state.document.loaded ? `Automático (${LAYOUT_NAME[layout.detected]})` : 'Automático';
+    byId('layout-detected').textContent =
+      layout.mode === 'auto' || !state.document.loaded
+        ? ''
+        : `Detectado: ${LAYOUT_NAME[layout.detected]}. Você escolheu: ${LAYOUT_NAME[current]}.`;
+    byId('layout-detected').hidden = !byId('layout-detected').textContent;
+    byId('verso-explain').innerHTML = EXPLAIN[current];
+    byId('ghost-explain').textContent = GHOST[current];
+    byId('ghost-toggle').textContent = single ? 'Mostrar sombra da outra face' : 'Mostrar sombra das vizinhas';
+    this.headerPrevious.firstChild.textContent = single ? 'Outra face' : 'Página anterior';
+    this.headerPrevious.title = single ? 'Abrir a foto da outra face da folha' : 'Abrir a foto da página anterior do livro';
+    this.headerNext.hidden = single;
+
     for (const card of this.cards) {
+      const visible = !single || card.side === singleSideKey;
+      card.root.hidden = !visible;
+      card.titleText.textContent = single ? SINGLE.title : card.title;
+      card.whereText.textContent = single ? SINGLE.where : card.where;
+      card.markEl.className = `mark ${single ? 'previous' : card.side}`;
       const b = backing[card.side];
       card.fileName.textContent = b.loaded ? b.name : 'Nenhuma foto aberta.';
       card.controls.hidden = !b.loaded;

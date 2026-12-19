@@ -16,8 +16,8 @@ export const TOUR_STEPS = Object.freeze([
   },
   {
     target: ['#open-previous', '#open-next'],
-    title: 'Páginas vizinhas',
-    text: 'Abra também a página anterior e a seguinte do livro. O Revelio usa as duas para apagar a tinta que atravessou o papel.',
+    title: 'Páginas de trás',
+    text: 'Num livro aberto, abra a página anterior e a seguinte. Numa página única, como uma carta, abra a foto da outra face da folha. O Revelio usa essas fotos para apagar a tinta que atravessou o papel.',
   },
   {
     target: '#presets',
@@ -40,7 +40,7 @@ export const TOUR_STEPS = Object.freeze([
     target: '[data-panel="verso"]',
     mode: 'verso',
     title: 'Tirar a tinta do verso',
-    text: 'Com as páginas vizinhas abertas, o Revelio as alinha sozinho e apaga a escrita que vazou. Se precisar, ajuste a posição à mão.',
+    text: 'O Revelio reconhece se a foto é um livro aberto ou uma página única (você pode trocar em “Tipo de foto”), alinha as fotos de trás sozinho e apaga a escrita que vazou. Se precisar, ajuste a posição à mão.',
   },
   {
     target: '[data-panel="recorte"]',

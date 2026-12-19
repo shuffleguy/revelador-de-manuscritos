@@ -18,7 +18,8 @@ export class TranscriptionPanel {
     this.anchors = [];
     this.previousLines = 1;
     this.bind();
-    store.select((s) => s.document.name, (name) => name && this.load(name));
+    // Recarrega a cada foto aberta, mesmo que outra foto tenha o mesmo nome de arquivo.
+    store.select((s) => ({ id: s.document.id, name: s.document.name }), ({ name }) => name && this.load(name));
   }
 
   bind() {
