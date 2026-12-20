@@ -23,6 +23,8 @@
 .picture img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
 #original-image, #ghost-image { position: absolute; inset: 0; }
 #ghost-image { mix-blend-mode: multiply; pointer-events: none; }
+/* Área à vista refeita em alta definição: fica exatamente sobre a mesma parte da imagem. */
+.picture #refine-image { position: absolute; width: auto; height: auto; pointer-events: none; }
 .picture.loupe-on { touch-action: none; cursor: crosshair; }
 .divider { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; }
 .tag {

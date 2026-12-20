@@ -2,6 +2,16 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.7.0] — 2026-12-19
+
+### Adicionado
+- **Preto e branco em alta definição** no zoom e no mosaico: com o *Preto e branco* ligado e o zoom em 2× ou 4×, a parte à vista é refeita numa grade duas vezes mais fina, cerca de um segundo depois de parar de rolar. O contorno das letras fica liso em vez de em degraus. O quadro *Preto e branco* do mosaico também sai com o dobro de pixels. A ampliação é interpolação bicúbica: só reorganiza o que já está na foto, sem inventar traço.
+- **Resolução original**: nova opção no seletor de Resolução, que usa todos os pixels da foto (até 20 megapixels). Mais nítida, mas pode ficar lenta em aparelhos simples.
+
+### Alterado
+- A foto é reduzida em etapas e com suavização alta, e as bordas das letras deixam de sair serrilhadas antes mesmo dos filtros.
+- Com o *Preto e branco* ligado, a imagem é mostrada e salva em **PNG**, sem os chuviscos que o JPEG cria em volta das letras. O PDF da transcrição também leva a imagem em PNG.
+
 ## [1.6.0] — 2026-12-19
 
 ### Adicionado

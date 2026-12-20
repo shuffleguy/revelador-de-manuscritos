@@ -25,6 +25,8 @@ export function createInitialState(defaultParams) {
     brush: { size: 36, erase: false, painted: false },
     inspect: { open: false, busy: false, rect: null, originalUrl: '', tiles: [] },
     output: { width: 0, height: 0, lines: [], url: '', ghostUrl: '' },
+    /** Área à vista refeita em alta definição (preto e branco com zoom), posta sobre a imagem. */
+    refine: { url: '', rect: null },
     original: { url: '' },
     reading: {
       rulerOn: false,

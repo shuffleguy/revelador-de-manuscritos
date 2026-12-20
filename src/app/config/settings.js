@@ -1,10 +1,11 @@
 /** Configurações gerais do aplicativo. */
 export const SETTINGS = Object.freeze({
-  /** Lado maior da imagem de trabalho, por qualidade. */
+  /** Lado maior da imagem de trabalho, por qualidade. 0 = tamanho original da foto. */
   resolutions: Object.freeze([
     { value: 1400, label: 'Rápida' },
     { value: 2400, label: 'Normal' },
     { value: 3400, label: 'Alta' },
+    { value: 0, label: 'Original (mais lenta)' },
   ]),
   defaultResolution: 2400,
   /** Tempo de espera depois de mexer num controle antes de reprocessar. */
@@ -12,6 +13,10 @@ export const SETTINGS = Object.freeze({
   /** Prefixo das chaves gravadas no armazenamento local. */
   storagePrefix: 'revelador:',
   jpegQuality: 0.92,
+  /** Ampliação usada no preto e branco do mosaico e das áreas vistas com zoom. */
+  refineScale: 2,
+  /** Maior pedaço (em pixels da imagem de trabalho) refeito em alta definição de uma vez. */
+  refineMaxPixels: 3_000_000,
   reading: Object.freeze({ rulerHeight: 2.2, rulerShade: 0.55, loupeZoom: 3, loupeSize: 190 }),
   /**
    * Apoio ao projeto ("Pague-me um café"). Sem chave Pix e sem link, o botão não aparece.

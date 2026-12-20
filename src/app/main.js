@@ -22,6 +22,7 @@ import { Viewer } from './ui/components/Viewer.js';
 import { CropOverlay } from './ui/components/CropOverlay.js';
 import { ReadingRuler } from './ui/components/ReadingRuler.js';
 import { Loupe } from './ui/components/Loupe.js';
+import { RefineLayer } from './ui/components/RefineLayer.js';
 import { BrushLayer } from './ui/components/BrushLayer.js';
 import { VariantInspector } from './ui/components/VariantInspector.js';
 import { InspectionToolbar } from './ui/panels/InspectionToolbar.js';
@@ -59,6 +60,7 @@ async function bootstrap() {
   new CropOverlay(store, controller);
   new ReadingRuler(store, controller, viewer);
   new Loupe(store);
+  new RefineLayer(store, controller);
   const brushLayer = new BrushLayer(store, controller);
   new VariantInspector(store, controller);
   new InspectionToolbar(store, controller, brushLayer);

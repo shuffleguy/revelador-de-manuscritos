@@ -43,7 +43,7 @@ export class PdfExporter {
     y += 6;
     const h = Math.min(pageH - M - y, (contentW * imageHeight) / imageWidth);
     const w = (h * imageWidth) / imageHeight;
-    doc.addImage(await blobToDataURL(image), 'JPEG', M + (contentW - w) / 2, y, w, h);
+    doc.addImage(await blobToDataURL(image), image.type === 'image/png' ? 'PNG' : 'JPEG', M + (contentW - w) / 2, y, w, h);
     doc.addPage();
     doc.setFontSize(11);
     y = M + 4;

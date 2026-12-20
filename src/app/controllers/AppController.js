@@ -38,6 +38,8 @@ export class AppController {
     this.sequence = 0;
     this.originalKey = '';
     this.inspectSequence = 0;
+    /** Sobe a cada pedido de alta definição da área com zoom; um pedido mais antigo é descartado. */
+    this.refineSequence = 0;
     /** Sobe a cada foto aberta; uma abertura mais antiga que termina depois é descartada. */
     this.documentToken = 0;
     /** Fornece a imagem com o pincel aplicado, quando houver (definido pela camada do pincel). */
@@ -92,6 +94,7 @@ export class AppController {
    */
   resetForNewDocument() {
     this.closeInspect();
+    this.clearRefine();
     this.sequence++; // descarta um processamento da foto anterior que ainda esteja em andamento
     this.store.setState({
       layout: { mode: 'auto' },
@@ -221,11 +224,14 @@ export class AppController {
   }
 
   async setResolution(value) {
-    const factor = value / this.state.resolution;
     this.store.setState({ resolution: value });
     if (!this.sourceImage) return;
     const { crop } = this.state;
+    const before = this.state.document.width;
     await this.loadImage(this.sourceImage, this.state.document.name, this.state.document.isSample, true);
+    // O recorte acompanha a mudança de tamanho (na resolução original, o tamanho vem da foto).
+    const factor = this.state.document.width / before;
+    if (value === 0) this.setTip('Resolução original: usa todos os pixels da foto. Fica mais nítida, mas pode ficar lenta em aparelhos simples.');
     const scale = (g) => g && { ...g, corners: new Quad(g.corners).scaled(factor).toJSON() };
     this.store.setState({ crop: { ...crop, applied: scale(crop.applied), draft: scale(crop.draft) } });
   }
@@ -280,8 +286,9 @@ export class AppController {
       // Codifica antes de trocar: se um processamento mais novo terminar nesse meio-tempo,
       // este é descartado sem criar endereços de imagem que ficariam sem dono.
       const ghostBlob = result.ghost ? await frameToBlob(result.ghost, SETTINGS.jpegQuality) : null;
-      const blob = await frameToBlob(result, SETTINGS.jpegQuality);
+      const blob = await frameToBlob(result, SETTINGS.jpegQuality, imageTypeFor(s.filters));
       if (seq !== this.sequence) return;
+      this.clearRefine();
       const ghostUrl = ghostBlob ? URL.createObjectURL(ghostBlob) : '';
       const prevGhost = this.state.output.ghostUrl;
       if (prevGhost) setTimeout(() => URL.revokeObjectURL(prevGhost), 1000);
@@ -420,6 +427,55 @@ export class AppController {
     this.store.setState({ brush: patch });
   }
 
+  // ---------- alta definição da área com zoom ----------
+
+  /** Vale refazer a área vista em alta definição? Só no preto e branco, com zoom. */
+  canRefine() {
+    const s = this.state;
+    return s.document.loaded && s.output.width > 0 && s.filters.includes('pb') && s.view.zoom > 1 && !s.crop.editing && s.view.tool !== 'brush';
+  }
+
+  /**
+   * Refaz em alta definição o preto e branco da parte da imagem que está à vista.
+   * O resultado é posto por cima da imagem, só naquela área.
+   * @param {{x:number,y:number,width:number,height:number}} rect em pixels da imagem processada
+   */
+  async refineView(rect) {
+    if (!this.canRefine()) return this.clearRefine();
+    const s = this.state;
+    const seq = ++this.refineSequence;
+    const output = this.sequence;
+    const stale = () => seq !== this.refineSequence || output !== this.sequence;
+    try {
+      const result = await this.processing.refineRegion({
+        filters: s.filters,
+        params: s.params,
+        geometry: s.crop.editing ? null : s.crop.applied,
+        backing: this.backingRequest(),
+        layout: effectiveLayout(s),
+        rect,
+        scale: SETTINGS.refineScale,
+      });
+      if (stale()) return;
+      const blob = await frameToBlob(result, 1, 'image/png');
+      if (stale()) return;
+      const prev = this.state.refine.url;
+      this.store.setState({ refine: { url: URL.createObjectURL(blob), rect: result.rect } });
+      if (prev) setTimeout(() => URL.revokeObjectURL(prev), 1000);
+    } catch {
+      // Sem a alta definição, a imagem normal continua à vista.
+    }
+  }
+
+  /** Tira a área em alta definição (a imagem mudou, o zoom saiu ou o preto e branco foi desligado). */
+  clearRefine() {
+    this.refineSequence++;
+    const prev = this.state.refine?.url;
+    if (!prev) return;
+    this.store.setState({ refine: { url: '', rect: null } });
+    setTimeout(() => URL.revokeObjectURL(prev), 1000);
+  }
+
   /** Mosaico pelo toque: usa uma faixa do tamanho de algumas palavras em volta do ponto. @param {[number, number]} point */
   inspectAt(point) {
     const { output } = this.state;
@@ -440,11 +496,12 @@ export class AppController {
         rect,
         params: s.params,
         variants,
+        scale: SETTINGS.refineScale,
       });
       if (seq !== this.inspectSequence) return;
-      const toUrl = async (frame) => URL.createObjectURL(await frameToBlob(frame, SETTINGS.jpegQuality));
+      const toUrl = async (frame, type) => URL.createObjectURL(await frameToBlob(frame, SETTINGS.jpegQuality, type));
       const tiles = await Promise.all(
-        result.variants.map(async (frame, i) => ({ ...variants[i], url: await toUrl(frame) })),
+        result.variants.map(async (frame, i) => ({ ...variants[i], url: await toUrl(frame, imageTypeFor(variants[i].filters)) })),
       );
       const originalUrl = await toUrl(result.original);
       if (seq !== this.inspectSequence) {
@@ -517,7 +574,8 @@ export class AppController {
     if (!this.lastResult) return;
     const painted = await this.compositeProvider?.();
     if (painted) return this.saveWith(`${this.baseName()}-realce.jpg`, painted, 'Imagem com o realce do pincel salva.');
-    await this.saveWith(`${this.baseName()}-revelado.jpg`, this.lastResult.blob, 'Imagem salva.');
+    const ext = this.lastResult.blob.type === 'image/png' ? 'png' : 'jpg';
+    await this.saveWith(`${this.baseName()}-revelado.${ext}`, this.lastResult.blob, 'Imagem salva.');
   }
 
   /** @param {{source:string,text:string}} transcription */
@@ -565,6 +623,11 @@ export class AppController {
       .then(action)
       .catch((e) => this.setStatus({ busy: false, message: e.message }));
   }
+}
+
+/** Formato de imagem de um resultado: PNG no preto e branco (sem chuviscos no contorno), JPEG no resto. */
+function imageTypeFor(filters) {
+  return filters.includes('pb') ? 'image/png' : 'image/jpeg';
 }
 
 function formatMs(ms) {

@@ -1,6 +1,6 @@
 import { Filter, range } from '../Filter.js';
 import { sauvolaThreshold } from '../../imaging/sauvola.js';
-import { bilinearSampler } from '../../imaging/sampling.js';
+import { bilinearSampler, upsampleCubic } from '../../imaging/sampling.js';
 import { smallSpecks } from '../../imaging/specks.js';
 
 /** Largura da transição suave entre tinta e papel, como fração do contraste da página. */
@@ -17,6 +17,9 @@ const SUB = [-0.25, 0.25];
  *   tinta que atravessou o papel é mais clara que a escrita; sem isso, o limiar local a pinta
  *   de preto onde não há letra por perto.
  * - Tirar pontinhos: apaga manchas de tinta soltas menores que o tamanho escolhido.
+ * - Alta definição (context.upscale = 2): a decisão "tinta ou papel" é tomada numa grade duas
+ *   vezes mais fina, sobre a imagem e o limiar ampliados por interpolação bicúbica. O contorno
+ *   das letras sai liso em vez de em degraus. Usado no mosaico e nas áreas vistas com zoom.
  */
 export class BinarizeFilter extends Filter {
   constructor() {
@@ -44,11 +47,13 @@ export class BinarizeFilter extends Filter {
     });
   }
 
-  apply(raster, { window, sensitivity, edge = 'suave', faint = 0, specks = 0 }) {
+  apply(raster, { window, sensitivity, edge = 'suave', faint = 0, specks = 0 }, context = {}) {
     const { width, height } = raster;
     const gray = raster.gray;
     const threshold = sauvolaThreshold(gray, width, height, window, sensitivity);
-    const [darkest, paper] = percentiles(gray, 0.02, 0.9);
+    // Num pedaço da página (área com zoom), o tom do papel e da tinta vem da página inteira:
+    // medido só no pedaço, a tinta clara do verso pode parecer a mais escura e virar letra.
+    const [darkest, paper] = context.levels || pageLevels(gray);
     if (faint > 0) {
       // "faint" % da distância entre a tinta mais escura e o papel: acima disso, é papel.
       const ceiling = paper - (paper - darkest) * (faint / 100);
@@ -57,6 +62,8 @@ export class BinarizeFilter extends Filter {
     const ink = new Uint8Array(width * height);
     for (let i = 0; i < ink.length; i++) ink[i] = gray[i] <= threshold[i] ? 1 : 0;
     const removed = smallSpecks(ink, width, height, Math.round(specks));
+    const scale = Math.max(1, Math.round(context.upscale || 1));
+    if (scale > 1) return upscaled(raster, { gray, threshold, ink, removed, edge, band: Math.max(10, (paper - darkest) * SOFT_FRACTION), scale });
     const out = new Float32Array(width * height);
 
     if (edge === 'seco') {
@@ -88,6 +95,35 @@ export class BinarizeFilter extends Filter {
   }
 }
 
+/**
+ * Saída ampliada: cada pixel novo compara a imagem e o limiar interpolados (bicúbica).
+ * As manchas apagadas usam a decisão do pixel original mais próximo.
+ */
+function upscaled(raster, { gray, threshold, ink, removed, edge, band, scale }) {
+  const { width, height } = raster;
+  const W = width * scale;
+  const H = height * scale;
+  const g = upsampleCubic(gray, width, height, scale);
+  const t = upsampleCubic(threshold, width, height, scale);
+  const out = new Float32Array(W * H);
+  const half = band / 2;
+  for (let Y = 0; Y < H; Y++) {
+    const y = (Y / scale) | 0;
+    for (let X = 0; X < W; X++) {
+      const x = (X / scale) | 0;
+      const i = y * width + x;
+      const o = Y * W + X;
+      if (removed[i] || nearRemoved(removed, ink, i, x, y, width, height)) {
+        out[o] = 255;
+        continue;
+      }
+      const d = g[o] - t[o];
+      out[o] = edge === 'seco' ? (d <= 0 ? 0 : 255) : 255 * smoothstep(-half, half, d);
+    }
+  }
+  return new raster.constructor(W, H, [out]);
+}
+
 /** Pixel de papel colado a uma mancha apagada: some junto, para não deixar uma auréola cinza. */
 function nearRemoved(removed, ink, i, x, y, width, height) {
   if (ink[i]) return false;
@@ -100,6 +136,11 @@ function nearRemoved(removed, ink, i, x, y, width, height) {
     }
   }
   return false;
+}
+
+/** Tinta mais escura e papel de uma imagem em cinza (percentis 2% e 90%). @returns {[number, number]} */
+export function pageLevels(gray) {
+  return percentiles(gray, 0.02, 0.9);
 }
 
 /** Percentis aproximados de uma imagem em tons de cinza (0–255), por histograma. */

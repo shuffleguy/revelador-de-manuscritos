@@ -9,6 +9,7 @@ import { DeskewEstimator } from '../domain/geometry/DeskewEstimator.js';
 import { LineDetector } from '../domain/reading/LineDetector.js';
 import { BackingPageAligner } from '../domain/alignment/BackingPageAligner.js';
 import { FilterPipeline, createDefaultRegistry } from '../domain/filters/index.js';
+import { pageLevels } from '../domain/filters/strategies/BinarizeFilter.js';
 
 /**
  * @typedef {{corners: number[][], angle?: number}} GeometryDTO
@@ -102,6 +103,7 @@ export class ProcessingSession {
     this.split = split;
     this.detectedLayout = layout;
     this.warpCache = null;
+    this.refineCache = null;
     return { width, height, isColor: this.source.isColor, split, layout };
   }
 
@@ -133,6 +135,7 @@ export class ProcessingSession {
     if (mirroredGray.length !== this.gray.length) throw new RangeError('Página vizinha com tamanho diferente');
     this.backingGray[side] = mirroredGray;
     for (const layout of LAYOUTS) this.aligners.delete(`${side}:${layout}`);
+    this.refineCache = null;
     return { side, split: this.split };
   }
 
@@ -140,6 +143,7 @@ export class ProcessingSession {
   removeBacking(side) {
     this.backingGray[side] = null;
     for (const layout of LAYOUTS) this.aligners.delete(`${side}:${layout}`);
+    this.refineCache = null;
     return { side };
   }
 
@@ -179,7 +183,22 @@ export class ProcessingSession {
     this.requireDocument();
     const needsBackings = filters.includes('verso') || ghost;
     const resolved = needsBackings ? this.resolveBackings(backing, layout) : [];
-    const { raster, diagnostics } = this.pipeline.run(this.source, filters, params, { backings: resolved.map((r) => r.result) });
+    const backings = resolved.map((r) => r.result);
+    const [before, after] = this.splitAtBinarize(filters);
+    let raster;
+    let diagnostics;
+    if (after.length) {
+      // Guarda a imagem logo antes do preto e branco: as áreas vistas com zoom são refeitas
+      // a partir dela, em alta definição, sem repetir o alinhamento das vizinhas.
+      const pre = this.pipeline.run(this.source, before, params, { backings });
+      const post = this.pipeline.run(pre.raster, after, params, { backings });
+      raster = post.raster;
+      diagnostics = { ...pre.diagnostics, ...post.diagnostics };
+      this.refineCache = { key: refineKey({ filters, params, backing, layout }), pre: toGrayRaster(pre.raster), warped: null };
+    } else {
+      ({ raster, diagnostics } = this.pipeline.run(this.source, filters, params, { backings }));
+      this.refineCache = null;
+    }
     if (resolved.length) diagnostics.backing = Object.fromEntries(resolved.map((r) => [r.side, r.result.transform]));
     const geo = geometry ? toGeometry(geometry) : null;
     const output = geo ? warpPerspective(raster, geo) : raster;
@@ -236,7 +255,7 @@ export class ProcessingSession {
    *   params: Record<string, Record<string, number|string>>, variants: {id:string, filters:string[]}[]}} request
    * @returns {{rect: object, original: Frame, variants: (Frame & {id:string})[]}}
    */
-  processRegion({ geometry, rect, params, variants }) {
+  processRegion({ geometry, rect, params, variants, scale = 1 }) {
     this.requireDocument();
     const page = this.warpedSource(geometry);
     const area = clampRect(rect, page.width, page.height);
@@ -247,15 +266,64 @@ export class ProcessingSession {
     );
     const piece = cropRaster(page, padded);
     const inner = { x: area.x - padded.x, y: area.y - padded.y, width: area.width, height: area.height };
-    const frame = (raster) => ({ width: area.width, height: area.height, rgba: rasterToRGBA(cropRaster(raster, inner)) });
     return {
       rect: area,
-      original: frame(piece),
+      original: innerFrame(piece, piece, inner),
       variants: variants.map(({ id, filters }) => {
         const usable = filters.filter((f) => f !== 'verso');
-        return { id, ...frame(this.pipeline.run(piece, usable, params, { backings: [] }).raster) };
+        // O preto e branco sai em alta definição; os outros tratamentos ficam no tamanho real.
+        const upscale = usable.includes('pb') ? scale : 1;
+        const raster = this.pipeline.run(piece, usable, params, { backings: [], upscale }).raster;
+        return { id, ...innerFrame(raster, piece, inner), scale: raster.width / piece.width };
       }),
     };
+  }
+
+  /**
+   * Refaz em alta definição o preto e branco de uma área da imagem já processada (a parte
+   * vista com zoom). Parte da imagem guardada logo antes do preto e branco, já com o verso
+   * removido, recorta a área com margem e decide tinta ou papel numa grade mais fina.
+   * @param {{filters:string[], params:object, geometry:GeometryDTO|null, backing?:object,
+   *   layout?:'spread'|'single', rect:{x:number,y:number,width:number,height:number}, scale?:number}} request
+   * @returns {Frame & {rect: object, scale: number}}
+   */
+  refineRegion({ filters, params, geometry, backing = {}, layout = this.detectedLayout, rect, scale = 2 }) {
+    this.requireDocument();
+    const [before, after] = this.splitAtBinarize(filters);
+    if (!after.length) throw new Error('O refinamento vale só para o preto e branco');
+    const key = refineKey({ filters, params, backing, layout });
+    if (this.refineCache?.key !== key) {
+      const resolved = filters.includes('verso') ? this.resolveBackings(backing, layout) : [];
+      const pre = this.pipeline.run(this.source, before, params, { backings: resolved.map((r) => r.result) }).raster;
+      this.refineCache = { key, pre: toGrayRaster(pre), warped: null };
+    }
+    const cache = this.refineCache;
+    const geoKey = JSON.stringify(geometry);
+    if (!cache.warped || cache.warped.key !== geoKey) {
+      cache.warped = { key: geoKey, raster: geometry ? warpPerspective(cache.pre, toGeometry(geometry)) : cache.pre };
+    }
+    const page = cache.warped.raster;
+    const area = clampRect(rect, page.width, page.height);
+    const margin = REFINE_MARGIN;
+    const padded = clampRect(
+      { x: area.x - margin, y: area.y - margin, width: area.width + 2 * margin, height: area.height + 2 * margin },
+      page.width,
+      page.height,
+    );
+    const piece = cropRaster(page, padded);
+    const inner = { x: area.x - padded.x, y: area.y - padded.y, width: area.width, height: area.height };
+    cache.levels ??= pageLevels(cache.pre.gray);
+    const raster = this.pipeline.run(piece, after, params, { backings: [], upscale: scale, levels: cache.levels }).raster;
+    return { rect: area, scale: raster.width / piece.width, ...innerFrame(raster, piece, inner) };
+  }
+
+  /** Divide os filtros ligados em antes e a partir do preto e branco, na ordem de aplicação. */
+  splitAtBinarize(filters) {
+    const on = new Set(filters);
+    if (!on.has('pb')) return [filters, []];
+    const order = this.registry.all().map((f) => f.id);
+    const at = order.indexOf('pb');
+    return [order.slice(0, at).filter((id) => on.has(id)), order.slice(at).filter((id) => on.has(id))];
   }
 
   /** Foto principal recortada pela geometria; guarda o último resultado (o mosaico pede várias vezes). */
@@ -284,6 +352,21 @@ export class ProcessingSession {
   requireDocument() {
     if (!this.source) throw new Error('Nenhuma imagem carregada');
   }
+}
+
+/** Margem de contexto do refinamento: cobre a janela do limiar e as manchas cortadas na borda. */
+const REFINE_MARGIN = 72;
+
+/** Recorta a área interna de um resultado que pode ter sido ampliado em relação ao pedaço. */
+function innerFrame(raster, piece, inner) {
+  const s = raster.width / piece.width;
+  const rect = s === 1 ? inner : { x: inner.x * s, y: inner.y * s, width: inner.width * s, height: inner.height * s };
+  return { width: rect.width, height: rect.height, rgba: rasterToRGBA(cropRaster(raster, rect)) };
+}
+
+/** O que define a imagem antes do preto e branco (e portanto o que invalida o que foi guardado). */
+function refineKey({ filters, params, backing, layout }) {
+  return JSON.stringify({ filters: [...filters].sort(), params, backing, layout });
 }
 
 function toGeometry(dto) {

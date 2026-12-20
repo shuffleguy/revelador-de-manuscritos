@@ -31,7 +31,9 @@ A tinta do verso só é tratada quando a página anterior ou a seguinte estiver 
 | **Negativo** | Inverte as cores, como no leitor de microfilme. | — |
 | **Cor falsa** | Exagera as diferenças de cor (no estilo DStretch) para revelar tinta desbotada em fotos coloridas. | Intensidade |
 
-**Resolução**, no fim da lista, troca velocidade por detalhe. Em aparelhos mais lentos, use a resolução menor enquanto testa e aumente para salvar.
+**Resolução**, no fim da lista, troca velocidade por detalhe. Em aparelhos mais lentos, use a resolução menor enquanto testa e aumente para salvar. **Original** usa todos os pixels da foto (até 20 megapixels): é a mais nítida e a mais lenta.
+
+Com o **Preto e branco** ligado, dê zoom de 2× ou 4×: depois que você para de rolar, a parte à vista é refeita em alta definição, com o contorno das letras mais liso. O quadro *Preto e branco* do mosaico também sai em alta definição. Nesse filtro, a imagem é salva em PNG, que não borra as letras como o JPEG.
 
 ## Dicas
 

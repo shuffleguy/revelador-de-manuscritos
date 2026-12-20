@@ -13,6 +13,7 @@ const handlers = {
   process: (request) => session.process(request),
   renderOriginal: ({ geometry }) => session.renderOriginal(geometry),
   processRegion: (request) => session.processRegion(request),
+  refineRegion: (request) => session.refineRegion(request),
   detectPages: () => session.detectPages(),
   estimateDeskew: ({ corners }) => session.estimateDeskew(corners),
 };

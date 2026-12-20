@@ -79,3 +79,62 @@ export function normalizedCrossCorrelation(a, region, b, dx, dy, stride = 1) {
   if (varA <= 1 || varB <= 1) return -1;
   return (sab - (sa * sb) / n) / Math.sqrt(varA * varB);
 }
+
+/**
+ * Amplia por um fator inteiro com interpolação bicúbica (Catmull-Rom), separável:
+ * primeiro as linhas, depois as colunas. Só reorganiza os valores vizinhos que já
+ * existem: não inventa detalhe. O pixel novo de saída (X, Y) corresponde ao ponto
+ * ((X + 0,5) / fator − 0,5, …) da imagem original.
+ * @param {Float32Array} data @param {number} width @param {number} height
+ * @param {number} factor inteiro ≥ 1
+ * @returns {Float32Array} (width × fator) × (height × fator)
+ */
+export function upsampleCubic(data, width, height, factor) {
+  if (factor === 1) return data;
+  const W = width * factor;
+  const H = height * factor;
+  // Para cada fase (posição dentro do pixel), o primeiro vizinho e os quatro pesos.
+  const phases = [];
+  for (let p = 0; p < factor; p++) {
+    const u = (p + 0.5) / factor - 0.5;
+    const base = Math.floor(u);
+    phases.push({ base, w: catmullRom(u - base) });
+  }
+  const clampIndex = (v, max) => (v < 0 ? 0 : v > max ? max : v);
+  const rows = new Float32Array(W * height);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      for (let p = 0; p < factor; p++) {
+        const { base, w } = phases[p];
+        let acc = 0;
+        for (let k = 0; k < 4; k++) acc += w[k] * data[row + clampIndex(x + base - 1 + k, width - 1)];
+        rows[y * W + x * factor + p] = acc;
+      }
+    }
+  }
+  const out = new Float32Array(W * H);
+  for (let y = 0; y < height; y++) {
+    for (let p = 0; p < factor; p++) {
+      const { base, w } = phases[p];
+      const r = [0, 1, 2, 3].map((k) => clampIndex(y + base - 1 + k, height - 1) * W);
+      const dst = (y * factor + p) * W;
+      for (let X = 0; X < W; X++) {
+        out[dst + X] = w[0] * rows[r[0] + X] + w[1] * rows[r[1] + X] + w[2] * rows[r[2] + X] + w[3] * rows[r[3] + X];
+      }
+    }
+  }
+  return out;
+}
+
+/** Pesos de Catmull-Rom para os vizinhos −1, 0, +1, +2 de um ponto a uma distância t ∈ [0, 1). */
+function catmullRom(t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return [
+    0.5 * (-t3 + 2 * t2 - t),
+    0.5 * (3 * t3 - 5 * t2 + 2),
+    0.5 * (-3 * t3 + 4 * t2 + t),
+    0.5 * (t3 - t2),
+  ];
+}

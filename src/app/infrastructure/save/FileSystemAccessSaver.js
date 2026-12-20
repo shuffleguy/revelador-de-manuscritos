@@ -2,6 +2,7 @@ import { FileSaver } from './FileSaver.js';
 
 const TYPES = {
   jpg: { description: 'Imagem JPEG', mime: 'image/jpeg' },
+  png: { description: 'Imagem PNG', mime: 'image/png' },
   pdf: { description: 'Documento PDF', mime: 'application/pdf' },
 };
 
