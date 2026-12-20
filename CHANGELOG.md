@@ -2,6 +2,20 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.8.0] — 2026-12-20
+
+### Adicionado
+- **Recuperar traço fraco** no *Preto e branco*: a tinta bem escura é marcada primeiro, e os pontos fracos ligados a ela também viram tinta. A parte apagada de uma letra volta, e manchas fracas soltas ficam de fora. Começa em 50; em 0, o filtro funciona como antes.
+
+### Corrigido
+- Filtros que distorciam a imagem nos extremos:
+  - **Níveis:** o preto não passa mais do branco (a imagem não fica chapada); ao mexer em um, o outro controle cede.
+  - **Nitidez:** sem a auréola clara e escura em volta das letras.
+  - **Contraste local:** regiões de papel liso não são mais esticadas, e o grão do papel não vira ruído.
+  - **Tirar borrões e manchas:** janela quase redonda; borrões grandes não deixam mais restos quadrados.
+  - Faixas dos controles mais curtas onde os extremos estragavam a imagem (nitidez, contraste local, cor falsa, força do verso, tamanho do traço, gama).
+- Os ajustes medidos em pixels acompanham o tamanho da página: o mesmo valor age igual em qualquer resolução, no mosaico e nas áreas vistas com zoom.
+
 ## [1.7.0] — 2026-12-19
 
 ### Adicionado

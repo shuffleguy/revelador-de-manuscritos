@@ -23,11 +23,11 @@ A tinta do verso só é tratada quando a página anterior ou a seguinte estiver 
 | **Canal de cor** | Mostra um só canal de cor; o automático escolhe o de maior contraste. | Canal |
 | **Tirar tinta do verso** | Apaga a tinta que atravessou da outra face da folha, sem clarear a escrita da frente onde as duas se cruzam. Veja [Tirar a tinta do verso](tirar-a-tinta-do-verso.md). | Força, Só onde alinhou |
 | **Remover fundo** | Divide a imagem por uma estimativa do papel: somem sombra, manchas claras e luz desigual. | — |
-| **Tirar borrões e manchas** | Apaga manchas mais grossas que o traço da pena. Se as letras sumirem, aumente o ajuste. | Tamanho máximo do traço |
-| **Nitidez** | Realça as bordas do traço. | Força, Raio |
-| **Contraste local** | Ajusta o contraste região por região, útil quando parte da página está escura. | Regiões, Limite |
-| **Níveis** | Define o que vira preto e o que vira branco; o gama clareia ou escurece os tons médios. | Preto, Branco, Gama |
-| **Preto e branco** | Deixa a tinta preta e o papel branco, decidindo pela vizinhança de cada ponto. **Contorno suave** tira a escadinha das letras (**Seco** mantém o preto e branco puro); **Ignorar tinta clara** apaga restos claros do verso (use menos em escrita fraca); **Tirar pontinhos** apaga sujeira solta. | Janela, Sensibilidade, Contorno, Ignorar tinta clara, Tirar pontinhos |
+| **Tirar borrões e manchas** | Apaga manchas mais grossas que o traço da pena, com uma janela quase redonda (as manchas não deixam restos quadrados). Se as letras sumirem, aumente o ajuste. | Tamanho máximo do traço |
+| **Nitidez** | Realça as bordas do traço, sem criar auréola clara ou escura em volta das letras. | Força, Raio |
+| **Contraste local** | Ajusta o contraste região por região, útil quando parte da página está escura. Regiões de papel liso são poupadas, para o grão não virar ruído. | Regiões, Limite |
+| **Níveis** | Define o que vira preto e o que vira branco; o gama clareia ou escurece os tons médios. O preto nunca alcança o branco: ao mexer em um, o outro cede. | Preto, Branco, Gama |
+| **Preto e branco** | Deixa a tinta preta e o papel branco, decidindo pela vizinhança de cada ponto. **Contorno suave** tira a escadinha das letras (**Seco** mantém o preto e branco puro); **Ignorar tinta clara** apaga restos claros do verso (use menos em escrita fraca); **Tirar pontinhos** apaga sujeira solta; **Recuperar traço fraco** traz de volta a parte apagada de uma letra quando ela está ligada a uma parte bem escura, e descarta manchas fracas soltas (0 desliga). | Janela, Sensibilidade, Contorno, Ignorar tinta clara, Tirar pontinhos, Recuperar traço fraco |
 | **Negativo** | Inverte as cores, como no leitor de microfilme. | — |
 | **Cor falsa** | Exagera as diferenças de cor (no estilo DStretch) para revelar tinta desbotada em fotos coloridas. | Intensidade |
 
@@ -44,3 +44,5 @@ Com o **Preto e branco** ligado, dê zoom de 2× ou 4×: depois que você para d
 
 ---
 [← Voltar ao índice do manual](README.md)
+
+Os ajustes medidos em pixels (raio da nitidez, tamanho do traço, janela e pontinhos do preto e branco) acompanham o tamanho da página: o mesmo valor age igual nas resoluções Rápida, Normal, Alta e Original, e também no mosaico e nas áreas vistas com zoom.

@@ -10,7 +10,7 @@ export class FalseColorFilter extends Filter {
       input: 'color',
       colorOnly: true,
       exclusive: true,
-      params: [range('sigma', 'Intensidade', 20, 90, 1, 55)],
+      params: [range('sigma', 'Intensidade', 20, 75, 1, 55)],
     });
   }
 

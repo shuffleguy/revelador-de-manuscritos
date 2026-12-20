@@ -42,3 +42,43 @@ export function smallSpecks(ink, width, height, minArea) {
   }
   return removed;
 }
+
+/**
+ * Histerese: dos pixels candidatos (`weak`), fica só o que está ligado (vizinhança de 8),
+ * direta ou indiretamente, a algum pixel seguro (`strong`). A parte fraca de uma letra é
+ * mantida porque está presa à parte forte; uma mancha fraca solta é descartada.
+ * @param {Uint8Array} weak 1 nos candidatos (inclui os seguros)
+ * @param {Uint8Array} strong 1 nos pixels seguros
+ * @returns {Uint8Array} 1 nos candidatos aceitos
+ */
+export function connectedToStrong(weak, strong, width, height) {
+  const accepted = new Uint8Array(width * height);
+  const stack = new Int32Array(width * height);
+  let top = 0;
+  for (let i = 0; i < strong.length; i++) {
+    if (strong[i] && weak[i]) {
+      accepted[i] = 1;
+      stack[top++] = i;
+    }
+  }
+  while (top) {
+    const i = stack[--top];
+    const x = i % width;
+    const y = (i - x) / width;
+    for (let dy = -1; dy <= 1; dy++) {
+      const ny = y + dy;
+      if (ny < 0 || ny >= height) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        if ((dx || dy) && nx >= 0 && nx < width) {
+          const j = ny * width + nx;
+          if (weak[j] && !accepted[j]) {
+            accepted[j] = 1;
+            stack[top++] = j;
+          }
+        }
+      }
+    }
+  }
+  return accepted;
+}

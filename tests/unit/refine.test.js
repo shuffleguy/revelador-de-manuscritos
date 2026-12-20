@@ -31,8 +31,8 @@ test('a ampliação bicúbica dobra o tamanho e preserva áreas lisas', () => {
 test('o preto e branco em alta definição sai com o dobro do tamanho e a mesma leitura', () => {
   const f = new BinarizeFilter();
   const raster = diagonal();
-  const normal = f.apply(raster, f.defaults(), { diagnostics: {} });
-  const hd = f.apply(raster, f.defaults(), { diagnostics: {}, upscale: 2 });
+  const normal = f.apply(raster, f.defaults(), { diagnostics: {}, pageWidth: 2400 });
+  const hd = f.apply(raster, f.defaults(), { diagnostics: {}, upscale: 2, pageWidth: 2400 });
   assert.equal(hd.width, raster.width * 2);
   assert.equal(hd.height, raster.height * 2);
   // Mesma decisão de tinta e papel, ponto a ponto, longe das bordas do traço.
@@ -53,8 +53,8 @@ test('o contorno em alta definição tem degraus menores', () => {
   const f = new BinarizeFilter();
   const raster = diagonal();
   const seco = { ...f.defaults(), edge: 'seco' };
-  const hd = f.apply(raster, seco, { diagnostics: {}, upscale: 2 });
-  const normal = f.apply(raster, seco, { diagnostics: {} });
+  const hd = f.apply(raster, seco, { diagnostics: {}, upscale: 2, pageWidth: 2400 });
+  const normal = f.apply(raster, seco, { diagnostics: {}, pageWidth: 2400 });
   // Borda superior do traço, coluna a coluna: o maior salto entre colunas vizinhas.
   const maxStep = (r, s) => {
     let worst = 0;
@@ -133,4 +133,42 @@ test('a resolução original usa o tamanho da foto, até o teto de pixels', () =
   const huge = ImageLoader.workingSize({ width: 10000, height: 8000 }, 0);
   assert.ok(huge.width * huge.height <= 20_000_000 * 1.001);
   assert.ok(Math.abs(huge.width / huge.height - 1.25) < 0.01);
+});
+
+test('níveis: o preto nunca alcança o branco', async () => {
+  const { LevelsFilter, MIN_LEVELS_GAP } = await import('../../src/app/domain/filters/strategies/LevelsFilter.js');
+  const f = new LevelsFilter();
+  const a = f.constrain({ black: 180, white: 150, gamma: 1 }, 'black');
+  assert.equal(a.white - a.black, MIN_LEVELS_GAP);
+  assert.equal(a.black, 180);
+  const b = f.constrain({ black: 180, white: 150, gamma: 1 }, 'white');
+  assert.equal(b.white, 150);
+  assert.equal(b.white - b.black, MIN_LEVELS_GAP);
+});
+
+test('nitidez forte não cria auréola em volta do traço', async () => {
+  const { SharpenFilter } = await import('../../src/app/domain/filters/strategies/SharpenFilter.js');
+  const f = new SharpenFilter();
+  const W = 60;
+  const g = new Float32Array(W * W).fill(200);
+  for (let y = 0; y < W; y++) for (let x = 28; x < 32; x++) g[y * W + x] = 60;
+  const out = f.apply(Raster.fromGray(W, W, g), { amount: 2.5, radius: 3 }, { diagnostics: {}, pageWidth: 2400 }).gray;
+  const max = Math.max(...out);
+  const min = Math.min(...out);
+  assert.ok(max <= 210 + 1e-3, `papel não estoura para branco (${max})`);
+  assert.ok(min >= 50 - 1e-3, `tinta não estoura para preto (${min})`);
+});
+
+test('contraste local poupa o papel liso', async () => {
+  const { clahe } = await import('../../src/app/domain/imaging/clahe.js');
+  const W = 80;
+  const g = new Float32Array(W * W);
+  let seed = 7;
+  for (let i = 0; i < g.length; i++) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    g[i] = 200 + (seed / 2147483648) * 6;
+  }
+  const out = clahe(g, W, W, 4, 5);
+  const spread = (a) => Math.max(...a) - Math.min(...a);
+  assert.ok(spread(out) < 40, `o grão continua discreto (${spread(out).toFixed(1)})`);
 });

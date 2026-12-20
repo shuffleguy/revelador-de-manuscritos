@@ -8,6 +8,19 @@ import { clampByte } from './histogram.js';
  * @param {number} tiles número de regiões na horizontal
  * @param {number} clipLimit múltiplo da altura média do histograma
  */
+/** Faixa de tons (2% a 98%) abaixo da qual uma região conta como papel liso. */
+const FLAT_SPREAD = 45;
+
+function percentileOf(hist, n, q) {
+  const target = q * n;
+  let acc = 0;
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc >= target) return v;
+  }
+  return 255;
+}
+
 export function clahe(data, width, height, tiles, clipLimit) {
   const tx = tiles;
   const ty = Math.max(2, Math.round((tiles * height) / width));
@@ -24,7 +37,11 @@ export function clahe(data, width, height, tiles, clipLimit) {
           n++;
         }
       }
-      const limit = Math.max(1, (clipLimit * n) / 256);
+      // Região quase sem tinta (papel liso): esticar o contraste só realçaria o grão do papel.
+      // O limite cai para perto de 1 (nenhum realce) quando a faixa de tons é estreita.
+      const spread = percentileOf(hist, n, 0.98) - percentileOf(hist, n, 0.02);
+      const flat = Math.min(1, spread / FLAT_SPREAD);
+      const limit = Math.max(1, ((1 + (clipLimit - 1) * flat) * n) / 256);
       let excess = 0;
       for (let v = 0; v < 256; v++) {
         if (hist[v] > limit) {

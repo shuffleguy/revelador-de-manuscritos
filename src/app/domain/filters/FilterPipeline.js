@@ -26,7 +26,7 @@ export class FilterPipeline {
       if (!on.has(filter.id)) continue;
       if (filter.input === 'color' && !current.isColor) continue;
       if (filter.input === 'gray') current = toGrayRaster(current);
-      const values = { ...filter.defaults(), ...(params[filter.id] || {}) };
+      const values = filter.constrain({ ...filter.defaults(), ...(params[filter.id] || {}) });
       current = filter.apply(current, values, { ...context, diagnostics });
     }
     return { raster: current, diagnostics };

@@ -37,6 +37,17 @@ export class Filter {
   }
 
   /**
+   * Ajusta valores que dependem uns dos outros (ex.: preto sempre abaixo do branco).
+   * @param {Record<string, number|string>} values valores do filtro
+   * @param {string} [changed] parâmetro que o usuário acabou de mexer
+   * @returns {Record<string, number|string>}
+   */
+  // eslint-disable-next-line no-unused-vars
+  constrain(values, changed) {
+    return values;
+  }
+
+  /**
    * @abstract
    * @param {import('../imaging/Raster.js').Raster} raster
    * @param {Record<string, number|string>} params
@@ -47,6 +58,18 @@ export class Filter {
   apply(raster, params, context) {
     throw new Error(`${this.id}: apply não implementado`);
   }
+}
+
+/** Largura de referência: os parâmetros em pixels foram calibrados para uma página com este lado. */
+export const REFERENCE_WIDTH = 2400;
+
+/**
+ * Fator para converter parâmetros em pixels conforme o tamanho da página: o mesmo valor
+ * age igual nas resoluções Rápida, Normal, Alta e Original. Num pedaço da página
+ * (mosaico, zoom), vale a largura da página inteira, informada em context.pageWidth.
+ */
+export function pixelScale(raster, context = {}) {
+  return (context.pageWidth || raster.width) / REFERENCE_WIDTH;
 }
 
 /** Atalho para declarar um parâmetro numérico. */

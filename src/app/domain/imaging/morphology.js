@@ -42,9 +42,40 @@ export function squareExtremum(data, width, height, radius, isMax) {
   return out;
 }
 
+/** Máximo ou mínimo numa cruz 3×3 (o pixel e seus 4 vizinhos diretos). */
+function crossExtremum(data, width, height, isMax) {
+  const out = new Float32Array(data.length);
+  const pick = isMax ? Math.max : Math.min;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      let v = data[i];
+      if (x > 0) v = pick(v, data[i - 1]);
+      if (x < width - 1) v = pick(v, data[i + 1]);
+      if (y > 0) v = pick(v, data[i - width]);
+      if (y < height - 1) v = pick(v, data[i + width]);
+      out[i] = v;
+    }
+  }
+  return out;
+}
+
+/**
+ * Máximo ou mínimo numa janela octogonal de raio r: um quadrado seguido de passos em cruz
+ * (que somam um losango). O octógono é quase redondo, então uma mancha apagada pela metade
+ * não deixa um resto com forma de quadrado.
+ */
+export function octagonExtremum(data, width, height, radius, isMax) {
+  const diamond = Math.round(radius * 0.6);
+  const square = Math.round((radius - diamond) / 1);
+  let out = square > 0 ? squareExtremum(data, width, height, square, isMax) : data;
+  for (let k = 0; k < diamond; k++) out = crossExtremum(out, width, height, isMax);
+  return out;
+}
+
 /** Fechamento morfológico: dilatação seguida de erosão. Apaga traços escuros mais finos que a janela. */
 export function closing(data, width, height, radius) {
-  return squareExtremum(squareExtremum(data, width, height, radius, true), width, height, radius, false);
+  return octagonExtremum(octagonExtremum(data, width, height, radius, true), width, height, radius, false);
 }
 
 /**

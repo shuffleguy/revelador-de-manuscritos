@@ -6,8 +6,8 @@ export class LocalContrastFilter extends Filter {
     super({
       id: 'clahe',
       label: 'Contraste local',
-      description: 'Contraste região por região (CLAHE).',
-      params: [range('tiles', 'Regiões', 2, 16, 1, 8), range('clip', 'Limite', 1, 8, 0.5, 2.5)],
+      description: 'Contraste região por região (CLAHE). Regiões de papel liso são poupadas, para o grão não virar ruído.',
+      params: [range('tiles', 'Regiões', 2, 12, 1, 8), range('clip', 'Limite', 1, 5, 0.25, 2.5)],
     });
   }
 

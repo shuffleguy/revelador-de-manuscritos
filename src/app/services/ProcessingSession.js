@@ -184,19 +184,20 @@ export class ProcessingSession {
     const needsBackings = filters.includes('verso') || ghost;
     const resolved = needsBackings ? this.resolveBackings(backing, layout) : [];
     const backings = resolved.map((r) => r.result);
+    const pageWidth = this.source.width;
     const [before, after] = this.splitAtBinarize(filters);
     let raster;
     let diagnostics;
     if (after.length) {
       // Guarda a imagem logo antes do preto e branco: as áreas vistas com zoom são refeitas
       // a partir dela, em alta definição, sem repetir o alinhamento das vizinhas.
-      const pre = this.pipeline.run(this.source, before, params, { backings });
-      const post = this.pipeline.run(pre.raster, after, params, { backings });
+      const pre = this.pipeline.run(this.source, before, params, { backings, pageWidth });
+      const post = this.pipeline.run(pre.raster, after, params, { backings, pageWidth });
       raster = post.raster;
       diagnostics = { ...pre.diagnostics, ...post.diagnostics };
       this.refineCache = { key: refineKey({ filters, params, backing, layout }), pre: toGrayRaster(pre.raster), warped: null };
     } else {
-      ({ raster, diagnostics } = this.pipeline.run(this.source, filters, params, { backings }));
+      ({ raster, diagnostics } = this.pipeline.run(this.source, filters, params, { backings, pageWidth }));
       this.refineCache = null;
     }
     if (resolved.length) diagnostics.backing = Object.fromEntries(resolved.map((r) => [r.side, r.result.transform]));
@@ -273,7 +274,7 @@ export class ProcessingSession {
         const usable = filters.filter((f) => f !== 'verso');
         // O preto e branco sai em alta definição; os outros tratamentos ficam no tamanho real.
         const upscale = usable.includes('pb') ? scale : 1;
-        const raster = this.pipeline.run(piece, usable, params, { backings: [], upscale }).raster;
+        const raster = this.pipeline.run(piece, usable, params, { backings: [], upscale, pageWidth: this.source.width }).raster;
         return { id, ...innerFrame(raster, piece, inner), scale: raster.width / piece.width };
       }),
     };
@@ -294,7 +295,7 @@ export class ProcessingSession {
     const key = refineKey({ filters, params, backing, layout });
     if (this.refineCache?.key !== key) {
       const resolved = filters.includes('verso') ? this.resolveBackings(backing, layout) : [];
-      const pre = this.pipeline.run(this.source, before, params, { backings: resolved.map((r) => r.result) }).raster;
+      const pre = this.pipeline.run(this.source, before, params, { backings: resolved.map((r) => r.result), pageWidth: this.source.width }).raster;
       this.refineCache = { key, pre: toGrayRaster(pre), warped: null };
     }
     const cache = this.refineCache;
@@ -313,7 +314,7 @@ export class ProcessingSession {
     const piece = cropRaster(page, padded);
     const inner = { x: area.x - padded.x, y: area.y - padded.y, width: area.width, height: area.height };
     cache.levels ??= pageLevels(cache.pre.gray);
-    const raster = this.pipeline.run(piece, after, params, { backings: [], upscale: scale, levels: cache.levels }).raster;
+    const raster = this.pipeline.run(piece, after, params, { backings: [], upscale: scale, levels: cache.levels, pageWidth: this.source.width }).raster;
     return { rect: area, scale: raster.width / piece.width, ...innerFrame(raster, piece, inner) };
   }
 

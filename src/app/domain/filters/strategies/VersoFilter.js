@@ -13,7 +13,7 @@ export class VersoFilter extends Filter {
       label: 'Tirar tinta do verso',
       description:
         'Clareia a tinta que atravessou o papel usando as fotos de trás: a outra face da folha, numa página única, ou a página anterior e a seguinte, num livro aberto. Ajuste na aba Verso.',
-      params: [range('strength', 'Força', 0, 1.2, 0.05, 0.55), range('minConfidence', 'Só onde alinhou', 0.1, 0.6, 0.05, 0.3)],
+      params: [range('strength', 'Força', 0, 1, 0.05, 0.55), range('minConfidence', 'Só onde alinhou', 0.1, 0.6, 0.05, 0.3)],
     });
   }
 

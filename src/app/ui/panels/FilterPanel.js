@@ -16,6 +16,8 @@ export class FilterPanel {
     this.rows = this.registry.all().map((f) => this.renderFilter(f));
     byId('filter-list').append(...this.rows.map((r) => r.row));
     this.renderResolution();
+    // Quando um ajuste move outro (ex.: preto empurra o branco), o controle acompanha.
+    store.select((s) => s.params, (params) => this.syncSliders(params));
     store.select(
       (s) => ({ f: s.filters, c: s.document.isColor, d: s.diagnostics, l: s.layout }),
       () => this.update(),
@@ -52,7 +54,7 @@ export class FilterPanel {
       );
       return h('div', { className: 'field wide' }, h('label', { for: select.id }, p.label), select);
     }
-    return rangeField({
+    const field = rangeField({
       id: `p-${filter.id}-${p.id}`,
       label: p.label,
       min: p.min,
@@ -61,7 +63,18 @@ export class FilterPanel {
       value: current,
       wide: filter.params.length === 1 || p.id === 'gamma',
       onInput: (v) => this.controller.setParam(filter.id, p.id, v),
-    }).field;
+    });
+    (this.sliders ??= []).push({ filterId: filter.id, paramId: p.id, ...field });
+    return field.field;
+  }
+
+  syncSliders(params) {
+    for (const { filterId, paramId, input, output } of this.sliders || []) {
+      const v = params[filterId]?.[paramId];
+      if (v === undefined || Number(input.value) === Number(v)) continue;
+      input.value = String(v);
+      output.textContent = String(v);
+    }
   }
 
   renderResolution() {

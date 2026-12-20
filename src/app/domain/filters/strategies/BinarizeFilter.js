@@ -1,10 +1,15 @@
-import { Filter, range } from '../Filter.js';
+import { Filter, pixelScale, range } from '../Filter.js';
 import { sauvolaThreshold } from '../../imaging/sauvola.js';
 import { bilinearSampler, upsampleCubic } from '../../imaging/sampling.js';
-import { smallSpecks } from '../../imaging/specks.js';
+import { connectedToStrong, smallSpecks } from '../../imaging/specks.js';
 
 /** Largura da transição suave entre tinta e papel, como fração do contraste da página. */
 const SOFT_FRACTION = 0.25;
+/** Escurecimento mínimo (fração do contraste da página) para um ponto contar como tinta segura. */
+const STRONG_FRACTION = 0.45;
+/** Quanto o limiar se afrouxa, no máximo, para os pontos fracos ligados a tinta segura. */
+const RECOVER_SPAN = 0.15;
+
 /** Posições de amostra dentro de cada pixel no contorno suave (2 × 2). */
 const SUB = [-0.25, 0.25];
 
@@ -17,6 +22,9 @@ const SUB = [-0.25, 0.25];
  *   tinta que atravessou o papel é mais clara que a escrita; sem isso, o limiar local a pinta
  *   de preto onde não há letra por perto.
  * - Tirar pontinhos: apaga manchas de tinta soltas menores que o tamanho escolhido.
+ * - Recuperar traço fraco (histerese): primeiro marca a tinta segura, bem escura; depois aceita
+ *   também os pontos fracos ligados a ela. A parte apagada de uma letra volta, presa à parte
+ *   forte; uma mancha fraca solta, sem ligação com escrita, fica de fora.
  * - Alta definição (context.upscale = 2): a decisão "tinta ou papel" é tomada numa grade duas
  *   vezes mais fina, sobre a imagem e o limiar ampliados por interpolação bicúbica. O contorno
  *   das letras sai liso em vez de em degraus. Usado no mosaico e nas áreas vistas com zoom.
@@ -43,14 +51,18 @@ export class BinarizeFilter extends Filter {
         },
         range('faint', 'Ignorar tinta clara', 0, 80, 1, 35),
         range('specks', 'Tirar pontinhos', 0, 80, 2, 10),
+        range('recover', 'Recuperar traço fraco', 0, 100, 5, 50),
       ],
     });
   }
 
-  apply(raster, { window, sensitivity, edge = 'suave', faint = 0, specks = 0 }, context = {}) {
+  apply(raster, { window, sensitivity, edge = 'suave', faint = 0, specks = 0, recover = 0 }, context = {}) {
     const { width, height } = raster;
     const gray = raster.gray;
-    const threshold = sauvolaThreshold(gray, width, height, window, sensitivity);
+    // Janela e pontinhos acompanham o tamanho da página: o mesmo ajuste vale em qualquer resolução.
+    const scale = pixelScale(raster, context);
+    const win = Math.max(11, Math.round((window * scale) / 2) * 2 + 1);
+    const threshold = sauvolaThreshold(gray, width, height, win, sensitivity);
     // Num pedaço da página (área com zoom), o tom do papel e da tinta vem da página inteira:
     // medido só no pedaço, a tinta clara do verso pode parecer a mais escura e virar letra.
     const [darkest, paper] = context.levels || pageLevels(gray);
@@ -59,11 +71,27 @@ export class BinarizeFilter extends Filter {
       const ceiling = paper - (paper - darkest) * (faint / 100);
       for (let i = 0; i < threshold.length; i++) if (threshold[i] > ceiling) threshold[i] = ceiling;
     }
-    const ink = new Uint8Array(width * height);
-    for (let i = 0; i < ink.length; i++) ink[i] = gray[i] <= threshold[i] ? 1 : 0;
-    const removed = smallSpecks(ink, width, height, Math.round(specks));
-    const scale = Math.max(1, Math.round(context.upscale || 1));
-    if (scale > 1) return upscaled(raster, { gray, threshold, ink, removed, edge, band: Math.max(10, (paper - darkest) * SOFT_FRACTION), scale });
+    const range = Math.max(1, paper - darkest);
+    const loosen = (recover / 100) * RECOVER_SPAN * range;
+    const strongLevel = paper - STRONG_FRACTION * range;
+    const weak = new Uint8Array(width * height);
+    const strong = new Uint8Array(width * height);
+    for (let i = 0; i < gray.length; i++) {
+      const g = gray[i];
+      if (g <= threshold[i] + loosen) weak[i] = 1;
+      if (g <= threshold[i] && g <= strongLevel) strong[i] = 1;
+    }
+    const ink = recover > 0 ? connectedToStrong(weak, strong, width, height) : thresholded(gray, threshold);
+    // Os pontos fracos aceitos são desenhados quase pretos (limiar logo acima deles); o resto, com o limiar normal.
+    const recoveredLift = Math.max(10, range * SOFT_FRACTION) * 0.4;
+    if (loosen > 0) for (let i = 0; i < ink.length; i++) if (ink[i] && gray[i] > threshold[i]) threshold[i] = gray[i] + recoveredLift;
+    const removed = smallSpecks(ink, width, height, Math.round(specks * scale * scale));
+    for (let i = 0; i < ink.length; i++) {
+      // Mancha fraca solta, rejeitada pela histerese: some de vez, sem meio-tom.
+      if (!ink[i] && weak[i] && recover > 0) removed[i] = 1;
+    }
+    const up = Math.max(1, Math.round(context.upscale || 1));
+    if (up > 1) return upscaled(raster, { gray, threshold, ink, removed, edge, band: Math.max(10, (paper - darkest) * SOFT_FRACTION), scale: up });
     const out = new Float32Array(width * height);
 
     if (edge === 'seco') {
@@ -122,6 +150,13 @@ function upscaled(raster, { gray, threshold, ink, removed, edge, band, scale }) 
     }
   }
   return new raster.constructor(W, H, [out]);
+}
+
+/** Decisão simples, sem histerese: escuro abaixo do limiar. */
+function thresholded(gray, threshold) {
+  const ink = new Uint8Array(gray.length);
+  for (let i = 0; i < gray.length; i++) ink[i] = gray[i] <= threshold[i] ? 1 : 0;
+  return ink;
 }
 
 /** Pixel de papel colado a uma mancha apagada: some junto, para não deixar uma auréola cinza. */

@@ -245,7 +245,9 @@ export class AppController {
   }
 
   setParam(filterId, paramId, value) {
-    const params = { ...this.state.params, [filterId]: { ...this.state.params[filterId], [paramId]: value } };
+    const values = { ...this.state.params[filterId], [paramId]: value };
+    const filter = this.registry.get(filterId);
+    const params = { ...this.state.params, [filterId]: filter ? filter.constrain(values, paramId) : values };
     this.store.setState({ params });
   }
 

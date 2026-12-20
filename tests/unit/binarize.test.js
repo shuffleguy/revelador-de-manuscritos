@@ -14,7 +14,7 @@ function page(W = 120, H = 80) {
 }
 const run = (params) => {
   const f = new BinarizeFilter();
-  return f.apply(page(), { ...f.defaults(), ...params }, { diagnostics: {} }).gray;
+  return f.apply(page(), { ...f.defaults(), ...params }, { diagnostics: {}, pageWidth: 2400 }).gray;
 };
 const at = (g, x, y, W = 120) => g[y * W + x];
 
@@ -25,13 +25,13 @@ test('o traço escuro fica preto e o papel fica branco', () => {
 });
 
 test('ignorar tinta clara apaga o risco do verso; sem isso, ele vira preto', () => {
-  assert.ok(at(run({ faint: 0, specks: 0 }), 50, 56) < 128, 'o limiar local pinta o risco claro');
+  assert.ok(at(run({ faint: 0, specks: 0, recover: 0 }), 50, 56) < 128, 'o limiar local pinta o risco claro');
   assert.equal(at(run({ faint: 35 }), 50, 56), 255);
   assert.ok(at(run({ faint: 35 }), 40, 34) < 30, 'a letra continua');
 });
 
 test('tirar pontinhos apaga a mancha solta e mantém a letra', () => {
-  assert.ok(at(run({ specks: 0, faint: 0 }), 100, 10) < 255);
+  assert.ok(at(run({ specks: 0, faint: 0, recover: 0 }), 100, 10) < 255);
   const g = run({ specks: 10 });
   assert.equal(at(g, 100, 10), 255);
   assert.equal(at(g, 101, 10), 255);
@@ -54,4 +54,21 @@ test('manchas: grupos pequenos marcados, grupos grandes preservados', () => {
   const r = smallSpecks(ink, W, H, 4);
   assert.equal(r[0], 1);
   assert.equal(r[2 * W + 5], 0);
+});
+
+test('histerese: o risco claro solto some mesmo sem "ignorar tinta clara"', () => {
+  assert.equal(at(run({ faint: 0, specks: 0, recover: 50 }), 50, 56), 255);
+  assert.ok(at(run({ faint: 0, specks: 0, recover: 50 }), 40, 34) < 30, 'a letra continua');
+});
+
+test('histerese: a parte fraca de uma letra volta, presa à parte forte', () => {
+  const W = 120;
+  const H = 80;
+  const g = new Float32Array(W * H).fill(225);
+  for (let y = 30; y < 38; y++) for (let x = 10; x < 60; x++) g[y * W + x] = 40; // parte forte
+  for (let y = 31; y < 37; y++) for (let x = 60; x < 90; x++) g[y * W + x] = 168; // continuação apagada
+  const f = new BinarizeFilter();
+  const apply = (recover) => f.apply(Raster.fromGray(W, H, g), { ...f.defaults(), recover }, { diagnostics: {}, pageWidth: 2400 }).gray;
+  assert.ok(apply(0)[34 * W + 75] > 150, 'sem recuperar, o fim da letra quase some');
+  assert.ok(apply(100)[34 * W + 75] < 128, 'recuperando, o fim da letra volta');
 });
