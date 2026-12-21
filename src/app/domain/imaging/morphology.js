@@ -13,13 +13,19 @@ import { stretch } from './histogram.js';
 export function slidingExtremum(src, dst, n, k, isMax, buf) {
   const r = (k - 1) >> 1;
   const m = n + 2 * r;
-  const neutral = isMax ? -Infinity : Infinity;
-  const pick = isMax ? Math.max : Math.min;
   const { p, g, h } = buf;
-  for (let i = 0; i < m; i++) p[i] = i < r || i >= n + r ? neutral : src[i - r];
-  for (let i = 0; i < m; i++) g[i] = i % k === 0 ? p[i] : pick(g[i - 1], p[i]);
-  for (let i = m - 1; i >= 0; i--) h[i] = i === m - 1 || (i + 1) % k === 0 ? p[i] : pick(h[i + 1], p[i]);
-  for (let j = 0; j < n; j++) dst[j] = pick(h[j], g[j + k - 1]);
+  // Laços separados para máximo e mínimo: comparar direto é bem mais rápido que chamar Math.max.
+  if (isMax) {
+    for (let i = 0; i < m; i++) p[i] = i < r || i >= n + r ? -Infinity : src[i - r];
+    for (let i = 0; i < m; i++) g[i] = i % k === 0 || g[i - 1] < p[i] ? p[i] : g[i - 1];
+    for (let i = m - 1; i >= 0; i--) h[i] = i === m - 1 || (i + 1) % k === 0 || h[i + 1] < p[i] ? p[i] : h[i + 1];
+    for (let j = 0; j < n; j++) dst[j] = h[j] > g[j + k - 1] ? h[j] : g[j + k - 1];
+  } else {
+    for (let i = 0; i < m; i++) p[i] = i < r || i >= n + r ? Infinity : src[i - r];
+    for (let i = 0; i < m; i++) g[i] = i % k === 0 || g[i - 1] > p[i] ? p[i] : g[i - 1];
+    for (let i = m - 1; i >= 0; i--) h[i] = i === m - 1 || (i + 1) % k === 0 || h[i + 1] > p[i] ? p[i] : h[i + 1];
+    for (let j = 0; j < n; j++) dst[j] = h[j] < g[j + k - 1] ? h[j] : g[j + k - 1];
+  }
 }
 
 /** Filtro de máximo (dilatação) ou mínimo (erosão) em janela quadrada de lado 2r+1. */
@@ -45,16 +51,18 @@ export function squareExtremum(data, width, height, radius, isMax) {
 /** Máximo ou mínimo numa cruz 3×3 (o pixel e seus 4 vizinhos diretos). */
 function crossExtremum(data, width, height, isMax) {
   const out = new Float32Array(data.length);
-  const pick = isMax ? Math.max : Math.min;
+  const s = isMax ? 1 : -1;
   for (let y = 0; y < height; y++) {
+    const row = y * width;
     for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      let v = data[i];
-      if (x > 0) v = pick(v, data[i - 1]);
-      if (x < width - 1) v = pick(v, data[i + 1]);
-      if (y > 0) v = pick(v, data[i - width]);
-      if (y < height - 1) v = pick(v, data[i + width]);
-      out[i] = v;
+      const i = row + x;
+      // Com s = −1, o maior de (−v) é o menor de v: um só laço serve aos dois casos.
+      let v = s * data[i];
+      if (x > 0 && s * data[i - 1] > v) v = s * data[i - 1];
+      if (x < width - 1 && s * data[i + 1] > v) v = s * data[i + 1];
+      if (y > 0 && s * data[i - width] > v) v = s * data[i - width];
+      if (y < height - 1 && s * data[i + width] > v) v = s * data[i + width];
+      out[i] = s * v;
     }
   }
   return out;

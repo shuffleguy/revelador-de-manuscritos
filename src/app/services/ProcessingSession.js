@@ -1,6 +1,7 @@
 import { Raster } from '../domain/imaging/Raster.js';
 import { isEffectivelyGray, toGrayRaster } from '../domain/imaging/color.js';
 import { rasterToRGBA } from '../domain/imaging/encode.js';
+import { shrinkMean } from '../domain/imaging/sampling.js';
 import { clampRect, cropRaster } from '../domain/imaging/crop.js';
 import { Quad } from '../domain/geometry/Quad.js';
 import { warpPerspective } from '../domain/geometry/PerspectiveWarp.js';
@@ -86,6 +87,21 @@ export class ProcessingSession {
     this.split = 0;
     /** Tipo de foto detectado ao abrir: livro aberto ou página única. */
     this.detectedLayout = 'spread';
+    /** Muda sempre que a foto ou uma vizinha muda: invalida as etapas guardadas. */
+    this.inputVersion = 0;
+    /** Resultado de cada etapa do último processamento (tamanho cheio e prévia), para reaproveitar. */
+    this.stages = { full: new Map(), preview: new Map() };
+    /** Foto e vizinhas reduzidas para a prévia rápida, refeitas quando as entradas mudam. */
+    this.previewCache = null;
+  }
+
+  /** Esquece o que foi guardado: a foto ou uma vizinha mudou. */
+  invalidate() {
+    this.inputVersion++;
+    this.stages.full.clear();
+    this.stages.preview.clear();
+    this.previewCache = null;
+    this.refineCache = null;
   }
 
   /**
@@ -103,7 +119,7 @@ export class ProcessingSession {
     this.split = split;
     this.detectedLayout = layout;
     this.warpCache = null;
-    this.refineCache = null;
+    this.invalidate();
     return { width, height, isColor: this.source.isColor, split, layout };
   }
 
@@ -135,7 +151,7 @@ export class ProcessingSession {
     if (mirroredGray.length !== this.gray.length) throw new RangeError('Página vizinha com tamanho diferente');
     this.backingGray[side] = mirroredGray;
     for (const layout of LAYOUTS) this.aligners.delete(`${side}:${layout}`);
-    this.refineCache = null;
+    this.invalidate();
     return { side, split: this.split };
   }
 
@@ -143,7 +159,7 @@ export class ProcessingSession {
   removeBacking(side) {
     this.backingGray[side] = null;
     for (const layout of LAYOUTS) this.aligners.delete(`${side}:${layout}`);
-    this.refineCache = null;
+    this.invalidate();
     return { side };
   }
 
@@ -179,27 +195,31 @@ export class ProcessingSession {
    * @param {'spread'|'single'} [request.layout] tipo de foto (padrão: o detectado ao abrir)
    * @returns {Frame & {lines:number[], diagnostics:Record<string,unknown>, ghost: Frame|null}}
    */
-  process({ filters, params, geometry, backing = {}, ghost = false, layout = this.detectedLayout }) {
+  process({ filters, params, geometry, backing = {}, ghost = false, layout = this.detectedLayout, preview = 0 }) {
     this.requireDocument();
     const needsBackings = filters.includes('verso') || ghost;
     const resolved = needsBackings ? this.resolveBackings(backing, layout) : [];
+    if (preview) return this.processPreview({ filters, params, geometry, resolved, backing, layout, maxSide: preview });
     const backings = resolved.map((r) => r.result);
     const pageWidth = this.source.width;
+    const memo = this.memoFor('full', { backing: needsBackings ? backing : null, layout: needsBackings ? layout : '' });
     const [before, after] = this.splitAtBinarize(filters);
     let raster;
     let diagnostics;
     if (after.length) {
       // Guarda a imagem logo antes do preto e branco: as áreas vistas com zoom são refeitas
       // a partir dela, em alta definição, sem repetir o alinhamento das vizinhas.
-      const pre = this.pipeline.run(this.source, before, params, { backings, pageWidth });
-      const post = this.pipeline.run(pre.raster, after, params, { backings, pageWidth });
+      const pre = this.pipeline.run(this.source, before, params, { backings, pageWidth }, memo);
+      const post = this.pipeline.run(pre.raster, after, params, { backings, pageWidth }, { ...memo, key: pre.key });
       raster = post.raster;
       diagnostics = { ...pre.diagnostics, ...post.diagnostics };
-      this.refineCache = { key: refineKey({ filters, params, backing, layout }), pre: toGrayRaster(pre.raster), warped: null };
+      const key = refineKey({ filters, params, backing, layout });
+      if (this.refineCache?.key !== key) this.refineCache = { key, pre: toGrayRaster(pre.raster), warped: null };
     } else {
-      ({ raster, diagnostics } = this.pipeline.run(this.source, filters, params, { backings, pageWidth }));
+      ({ raster, diagnostics } = this.pipeline.run(this.source, filters, params, { backings, pageWidth }, memo));
       this.refineCache = null;
     }
+    this.prune(memo);
     if (resolved.length) diagnostics.backing = Object.fromEntries(resolved.map((r) => [r.side, r.result.transform]));
     const geo = geometry ? toGeometry(geometry) : null;
     const output = geo ? warpPerspective(raster, geo) : raster;
@@ -214,6 +234,48 @@ export class ProcessingSession {
       diagnostics,
       ghost: ghost && resolved.length ? this.renderGhost(resolved, geo, layout) : null,
     };
+  }
+
+  /**
+   * Prévia rápida enquanto a pessoa mexe nos controles: os mesmos filtros numa cópia reduzida
+   * da foto (lado maior até `maxSide`), com as vizinhas já alinhadas no tamanho cheio e
+   * reduzidas junto. Devolve só a imagem; o resultado final vem depois, no tamanho cheio.
+   */
+  processPreview({ filters, params, geometry, resolved, backing, layout, maxSide }) {
+    const { width, height } = this.source;
+    const factor = Math.max(1, Math.ceil(Math.max(width, height) / maxSide));
+    const sides = resolved.map((r) => r.side).join(',');
+    const cacheKey = `${this.inputVersion}|${factor}|${layout}|${JSON.stringify(backing)}|${sides}`;
+    if (this.previewCache?.key !== cacheKey) {
+      const small = (data) => (factor > 1 ? shrinkMean(data, width, height, factor).data : data);
+      const channels = this.source.channels.map(small);
+      const sw = Math.ceil(width / factor);
+      const sh = Math.ceil(height / factor);
+      this.previewCache = {
+        key: cacheKey,
+        source: new Raster(sw, sh, channels),
+        backings: resolved.map((r) => ({ ...r.result, ink: small(r.result.ink), confidence: small(r.result.confidence) })),
+      };
+      this.stages.preview.clear();
+    }
+    const { source, backings } = this.previewCache;
+    const memo = this.memoFor('preview', { factor, cacheKey });
+    const context = { backings, pageWidth: source.width, fullWidth: width };
+    const { raster } = this.pipeline.run(source, filters, params, context, memo);
+    this.prune(memo);
+    const geo = geometry ? toGeometry(scaleGeometry(geometry, 1 / factor)) : null;
+    const output = geo ? warpPerspective(raster, geo) : raster;
+    return { width: output.width, height: output.height, rgba: rasterToRGBA(output), preview: true };
+  }
+
+  /** Memória de etapas para um processamento; a chave inclui tudo que muda a entrada dos filtros. */
+  memoFor(kind, extra) {
+    return { key: `${kind}|${this.inputVersion}|${JSON.stringify(extra)}`, store: this.stages[kind], used: new Set() };
+  }
+
+  /** Guarda só as etapas do último processamento: as outras não serão pedidas de novo. */
+  prune(memo) {
+    for (const key of memo.store.keys()) if (!memo.used.has(key)) memo.store.delete(key);
   }
 
   /** Alinha (ou reaproveita o alinhamento de) cada vizinha que vale para o tipo de foto. */
@@ -295,7 +357,9 @@ export class ProcessingSession {
     const key = refineKey({ filters, params, backing, layout });
     if (this.refineCache?.key !== key) {
       const resolved = filters.includes('verso') ? this.resolveBackings(backing, layout) : [];
-      const pre = this.pipeline.run(this.source, before, params, { backings: resolved.map((r) => r.result), pageWidth: this.source.width }).raster;
+      const needs = filters.includes('verso');
+      const memo = this.memoFor('full', { backing: needs ? backing : null, layout: needs ? layout : '' });
+      const pre = this.pipeline.run(this.source, before, params, { backings: resolved.map((r) => r.result), pageWidth: this.source.width }, memo).raster;
       this.refineCache = { key, pre: toGrayRaster(pre), warped: null };
     }
     const cache = this.refineCache;
@@ -368,6 +432,11 @@ function innerFrame(raster, piece, inner) {
 /** O que define a imagem antes do preto e branco (e portanto o que invalida o que foi guardado). */
 function refineKey({ filters, params, backing, layout }) {
   return JSON.stringify({ filters: [...filters].sort(), params, backing, layout });
+}
+
+/** Geometria (cantos do recorte) numa imagem reduzida ou ampliada. */
+function scaleGeometry(dto, k) {
+  return { ...dto, corners: dto.corners.map(([x, y]) => [x * k, y * k]) };
 }
 
 function toGeometry(dto) {

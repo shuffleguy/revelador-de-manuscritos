@@ -36,6 +36,11 @@ export class AppController {
     this.alignedSides = new Set();
     this.lastResult = null;
     this.sequence = 0;
+    /** Um processamento por vez: `dirty` diz que o estado mudou enquanto ele rodava. */
+    this.running = false;
+    this.dirty = false;
+    /** Tempo e recorte do último resultado no tamanho cheio, para decidir se vale a prévia. */
+    this.lastFull = null;
     this.originalKey = '';
     this.inspectSequence = 0;
     /** Sobe a cada pedido de alta definição da área com zoom; um pedido mais antigo é descartado. */
@@ -256,13 +261,62 @@ export class AppController {
     if (!preset) return;
     const withBacking = hasBacking(this.state);
     const filters = preset.filters.filter((f) => f !== 'verso' || withBacking);
-    this.store.setState({ filters });
+    if (preset.params) {
+      const params = { ...this.state.params };
+      for (const id of preset.filters) {
+        if (this.registry.has(id)) params[id] = { ...this.registry.get(id).defaults(), ...(preset.params[id] || {}) };
+      }
+      this.store.setState({ filters, params });
+    } else {
+      this.store.setState({ filters });
+    }
     this.setTip(preset.filters.includes('verso') && !withBacking ? 'Abra a outra face da folha, ou as páginas vizinhas num livro aberto (aba Verso), para incluir a remoção do verso.' : '');
   }
 
   // ---------- processamento ----------
 
+  /**
+   * Pede um novo processamento. Só um roda por vez; pedidos que chegam no meio só marcam que
+   * há algo novo, e ao terminar roda uma vez mais, com o estado mais recente (o último pedido
+   * vence: nada fica para trás e nada se acumula na fila).
+   */
   async process() {
+    this.dirty = true;
+    if (this.running) return;
+    this.running = true;
+    try {
+      while (this.dirty) {
+        this.dirty = false;
+        if (this.canPreview()) {
+          // Primeiro uma prévia reduzida, que sai em instantes; o tamanho cheio só começa
+          // quando a pessoa para de mexer, porque não dá para interrompê-lo no meio.
+          await this.processOnce({ preview: SETTINGS.preview.maxSide });
+          if (this.dirty) continue;
+          await new Promise((r) => setTimeout(r, SETTINGS.preview.settleMs));
+          if (this.dirty) continue;
+        }
+        await this.processOnce({});
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+
+  /** Vale fazer prévia: já há um resultado do mesmo recorte e o tamanho cheio não é instantâneo. */
+  canPreview() {
+    const s = this.state;
+    if (!s.document.loaded || !this.lastFull || s.crop.editing) return false;
+    if (this.lastFull.ms < SETTINGS.preview.slowerThanMs) return false;
+    if (this.lastFull.geometry !== JSON.stringify(s.crop.applied) || this.lastFull.documentId !== s.document.id) return false;
+    // A primeira vez com as vizinhas exige o alinhamento no tamanho cheio.
+    const usesBacking = s.filters.includes('verso') || s.backing.ghost;
+    const layout = effectiveLayout(s);
+    const active = layout === 'single' ? [singleSide(s)] : SIDES;
+    return !(usesBacking && active.some((side) => s.backing[side].loaded && s.backing[side].mode === 'auto' && !this.alignedSides.has(side)));
+  }
+
+  /** @param {{preview?: number}} options */
+  async processOnce({ preview = 0 }) {
     const s = this.state;
     if (!s.document.loaded) return;
     const seq = ++this.sequence;
@@ -272,7 +326,7 @@ export class AppController {
     const active = layout === 'single' ? [singleSide(s)] : SIDES;
     const pending = active.filter((side) => s.backing[side].loaded && s.backing[side].mode === 'auto' && !this.alignedSides.has(side));
     const aligning = layout === 'single' ? 'Alinhando a outra face da folha…' : 'Alinhando as páginas vizinhas…';
-    this.setStatus({ busy: true, message: usesBacking && pending.length ? aligning : 'Processando…' });
+    this.setStatus({ busy: true, message: usesBacking && pending.length ? aligning : preview ? 'Ajustando…' : 'Processando…' });
     const t0 = performance.now();
     try {
       const result = await this.processing.process({
@@ -280,10 +334,22 @@ export class AppController {
         params: s.params,
         geometry,
         backing: this.backingRequest(),
-        ghost: s.backing.ghost && hasBacking(s),
+        ghost: !preview && s.backing.ghost && hasBacking(s),
         layout,
+        preview,
       });
       if (seq !== this.sequence) return;
+      if (preview) {
+        // Prévia: troca só a imagem (o visor a estica ao mesmo tamanho); medidas e linhas ficam.
+        const blob = await frameToBlob(result, SETTINGS.preview.jpegQuality);
+        if (seq !== this.sequence) return;
+        this.clearRefine();
+        const prevUrl = this.state.output.url;
+        this.store.setState({ output: { url: URL.createObjectURL(blob) } });
+        if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 1000);
+        this.setStatus({ busy: true, message: 'Prévia · finalizando…' });
+        return;
+      }
       if (usesBacking) pending.forEach((side) => this.alignedSides.add(side));
       // Codifica antes de trocar: se um processamento mais novo terminar nesse meio-tempo,
       // este é descartado sem criar endereços de imagem que ficariam sem dono.
@@ -305,6 +371,7 @@ export class AppController {
       if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 1000);
       await this.refreshOriginal(geometry);
       const ms = performance.now() - t0;
+      this.lastFull = { ms, geometry: JSON.stringify(geometry), documentId: s.document.id };
       const extra = result.diagnostics.needsVerso ? ' · abra a foto de trás na aba Verso' : '';
       this.setStatus({ busy: false, message: `${result.width} × ${result.height} px · ${formatMs(ms)}${extra}` });
     } catch (e) {

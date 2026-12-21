@@ -8,7 +8,8 @@ Combinações prontas, aplicadas com um toque:
 
 | Receita | Filtros | Quando usar |
 | --- | --- | --- |
-| **Microfilme** | Tirar tinta do verso, Tirar borrões e manchas, Níveis | Microfilmes e fotos em tons de cinza; ponto de partida geral. |
+| **Microfilme** | Tirar tinta do verso (Destacar) | Livros em microfilme, como os de batismo. A escrita da frente fica intacta e o vazamento das páginas vizinhas aparece em traço branco. |
+| **Carta (frente e verso)** | Tirar tinta do verso (Apagar), Remover fundo, Preto e branco | Carta ou folha solta fotografada dos dois lados: separa as faces e devolve o papel. |
 | **Borrões** | Tirar borrões e manchas, Níveis | Página com manchas de umidade ou sujeira. |
 | **Para transcrever** | Remover fundo, Tirar borrões e manchas, Preto e branco | Texto bem nítido, em preto sobre branco, para ler com calma. |
 | **Tinta desbotada** | Remover fundo, Cor falsa | Fotos coloridas com tinta muito apagada. Só aparece em fotos coloridas. |
@@ -21,7 +22,7 @@ A tinta do verso só é tratada quando a página anterior ou a seguinte estiver 
 | Filtro | O que faz | Ajustes |
 | --- | --- | --- |
 | **Canal de cor** | Mostra um só canal de cor; o automático escolhe o de maior contraste. | Canal |
-| **Tirar tinta do verso** | Apaga a tinta que atravessou da outra face da folha, sem clarear a escrita da frente onde as duas se cruzam. Veja [Tirar a tinta do verso](tirar-a-tinta-do-verso.md). | Força, Só onde alinhou |
+| **Tirar tinta do verso** | Usa as fotos de trás para tratar a tinta que atravessou o papel. **Destacar** deixa a escrita da frente intacta e pinta o vazamento de branco; **Apagar** separa as duas faces e devolve o papel, melhor para o preto e branco. Veja [Tirar a tinta do verso](tirar-a-tinta-do-verso.md). | Método, Força, Só onde alinhou |
 | **Remover fundo** | Divide a imagem por uma estimativa do papel: somem sombra, manchas claras e luz desigual. | — |
 | **Tirar borrões e manchas** | Apaga manchas mais grossas que o traço da pena, com uma janela quase redonda (as manchas não deixam restos quadrados). Se as letras sumirem, aumente o ajuste. | Tamanho máximo do traço |
 | **Nitidez** | Realça as bordas do traço, sem criar auréola clara ou escura em volta das letras. | Força, Raio |

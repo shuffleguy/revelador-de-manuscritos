@@ -2,6 +2,23 @@
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.9.0] — 2026-12-21
+
+### Adicionado
+- **Método** no filtro *Tirar tinta do verso*:
+  - **Destacar o verso em branco** (padrão): o método da versão 1.5. A escrita da frente fica intacta e o vazamento aparece em traço branco. Nos batismos em microfilme, o resultado é idêntico ao da 1.5, pixel por pixel.
+  - **Apagar o verso (separar as faces)**: limpa as duas faces juntas (tira da foto de trás a escrita da frente que vazou para lá) e devolve o tom do papel. Na base pública de Dublin (50 faces com a escrita marcada à mão), o preto e branco passou de 85,5 para 86,6 de acerto, perto do máximo de 87,8.
+- Receita **Carta (frente e verso)**: Tirar tinta do verso (Apagar), Remover fundo e Preto e branco.
+- **Prévia rápida**: ao mexer nos controles, a imagem muda em uma fração de segundo numa cópia reduzida; o tamanho cheio vem logo depois de parar.
+
+### Alterado
+- Receita **Microfilme**: agora liga só *Tirar tinta do verso* no método *Destacar*, o visual da 1.5.
+- **Força** do verso vai de 0 a 2; 1 é o valor de referência dos dois métodos.
+- Processamento bem mais rápido: cada etapa fica guardada (mexer num filtro não refaz os anteriores), a separação das faces roda em meia resolução em fotos grandes, e desfoque, preto e branco e *Tirar borrões* ficaram de 2 a 6 vezes mais rápidos, com o mesmo resultado.
+
+### Corrigido
+- Mudanças feitas em sequência (como arrastar um controle) às vezes não apareciam ou demoravam muito: agora roda um processamento por vez, e o último pedido sempre vence.
+
 ## [1.8.0] — 2026-12-20
 
 ### Adicionado

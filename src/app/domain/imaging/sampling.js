@@ -138,3 +138,58 @@ function catmullRom(t) {
     0.5 * (t3 - t2),
   ];
 }
+
+/**
+ * Reduz por um fator inteiro tirando a média de cada bloco (blocos da borda podem ser menores).
+ * @returns {{data:Float32Array,width:number,height:number}}
+ */
+export function shrinkMean(data, width, height, factor) {
+  const sw = Math.ceil(width / factor);
+  const sh = Math.ceil(height / factor);
+  const sum = new Float32Array(sw * sh);
+  const count = new Float32Array(sw * sh);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    const by = ((y / factor) | 0) * sw;
+    for (let x = 0; x < width; x++) {
+      const k = by + ((x / factor) | 0);
+      sum[k] += data[row + x];
+      count[k]++;
+    }
+  }
+  for (let k = 0; k < sum.length; k++) sum[k] /= count[k];
+  return { data: sum, width: sw, height: sh };
+}
+
+/** Amplia de volta (bilinear, centros de pixel alinhados) uma imagem reduzida por shrinkMean. */
+export function growBilinear(small, sw, sh, width, height, factor) {
+  const out = new Float32Array(width * height);
+  const xs0 = new Int32Array(width);
+  const xs1 = new Int32Array(width);
+  const fx = new Float32Array(width);
+  for (let x = 0; x < width; x++) {
+    let sx = (x + 0.5) / factor - 0.5;
+    if (sx < 0) sx = 0;
+    if (sx > sw - 1) sx = sw - 1;
+    xs0[x] = Math.floor(sx);
+    xs1[x] = Math.min(sw - 1, xs0[x] + 1);
+    fx[x] = sx - xs0[x];
+  }
+  for (let y = 0; y < height; y++) {
+    let sy = (y + 0.5) / factor - 0.5;
+    if (sy < 0) sy = 0;
+    if (sy > sh - 1) sy = sh - 1;
+    const y0 = Math.floor(sy);
+    const y1 = Math.min(sh - 1, y0 + 1);
+    const fy = sy - y0;
+    const r0 = y0 * sw;
+    const r1 = y1 * sw;
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const a = small[r0 + xs0[x]] + (small[r0 + xs1[x]] - small[r0 + xs0[x]]) * fx[x];
+      const b = small[r1 + xs0[x]] + (small[r1 + xs1[x]] - small[r1 + xs0[x]]) * fx[x];
+      out[row + x] = a + (b - a) * fy;
+    }
+  }
+  return out;
+}

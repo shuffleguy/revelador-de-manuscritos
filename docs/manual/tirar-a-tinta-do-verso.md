@@ -31,7 +31,10 @@ Se não cair, troque **Alinhamento** para **Manual** e ajuste mover, escala e gi
 
 ## Ajustes do filtro
 
-- **Força:** quanto desfazer a tinta do verso. Se ainda sobrar sombra, suba; se a escrita da frente clarear demais, volte um pouco. O resultado nunca fica mais branco que o papel.
+- **Método:**
+  - **Destacar o verso em branco** (padrão, usado na receita *Microfilme*): soma à foto a tinta de trás. A escrita da frente não muda; onde só havia vazamento, o traço fica branco e o olho o ignora. É o melhor para ler livros em microfilme.
+  - **Apagar o verso (separar as faces)** (usado na receita *Carta*): limpa as duas faces juntas e devolve o tom do papel, sem passar dele. É o melhor antes do *Preto e branco*, em cartas e folhas soltas.
+- **Força:** quanto tratar a tinta do verso; 1 é o valor de referência. Se ainda sobrar sombra, suba; se a escrita da frente clarear demais, volte um pouco.
 - **Só onde alinhou:** trata apenas as regiões em que o alinhamento ficou confiável.
 
 ## Dicas

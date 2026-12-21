@@ -9,7 +9,13 @@ export const SETTINGS = Object.freeze({
   ]),
   defaultResolution: 2400,
   /** Tempo de espera depois de mexer num controle antes de reprocessar. */
-  processDebounceMs: 80,
+  processDebounceMs: 40,
+  /**
+   * Prévia rápida enquanto se mexe nos controles: a mesma receita numa cópia reduzida da foto.
+   * Só entra quando o tamanho cheio demorou mais que `slowerThanMs`; o tamanho cheio começa
+   * depois de `settleMs` sem mexer.
+   */
+  preview: Object.freeze({ maxSide: 900, slowerThanMs: 250, settleMs: 350, jpegQuality: 0.85 }),
   /** Prefixo das chaves gravadas no armazenamento local. */
   storagePrefix: 'revelador:',
   jpegQuality: 0.92,

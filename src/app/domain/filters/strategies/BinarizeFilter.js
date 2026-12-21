@@ -1,6 +1,6 @@
 import { Filter, pixelScale, range } from '../Filter.js';
 import { sauvolaThreshold } from '../../imaging/sauvola.js';
-import { bilinearSampler, upsampleCubic } from '../../imaging/sampling.js';
+import { upsampleCubic } from '../../imaging/sampling.js';
 import { connectedToStrong, smallSpecks } from '../../imaging/specks.js';
 
 /** Largura da transição suave entre tinta e papel, como fração do contraste da página. */
@@ -100,25 +100,7 @@ export class BinarizeFilter extends Filter {
     }
 
     const band = Math.max(10, (paper - darkest) * SOFT_FRACTION);
-    const g = bilinearSampler(gray, width, height, 255);
-    const t = bilinearSampler(threshold, width, height, 0);
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        if (removed[i] || nearRemoved(removed, ink, i, x, y, width, height)) {
-          out[i] = 255;
-          continue;
-        }
-        let covered = 0;
-        for (const sy of SUB) {
-          for (const sx of SUB) {
-            const d = g(x + sx, y + sy) - t(x + sx, y + sy);
-            covered += smoothstep(-band / 2, band / 2, d);
-          }
-        }
-        out[i] = 255 * (covered / 4);
-      }
-    }
+    softEdges(out, gray, threshold, ink, removed, width, height, band);
     return raster.withChannels([out]);
   }
 }
@@ -150,6 +132,139 @@ function upscaled(raster, { gray, threshold, ink, removed, edge, band, scale }) 
     }
   }
   return new raster.constructor(W, H, [out]);
+}
+
+/**
+ * Contorno suave: cada pixel recebe a fração de 4 subpontos (±¼ de pixel) acima do limiar,
+ * com transição de largura `band`. Onde a diferença imagem − limiar fica longe do limiar em toda a
+ * vizinhança 3×3, todos os subpontos dão o mesmo lado e o pixel sai direto preto ou branco,
+ * sem interpolar: é o caso da maior parte da página, e o resultado é o mesmo.
+ */
+function softEdges(out, gray, threshold, ink, removed, width, height, band) {
+  const n = width * height;
+  const half = band / 2;
+  const d = new Float32Array(n);
+  for (let i = 0; i < n; i++) d[i] = gray[i] - threshold[i];
+  // Fora da imagem, a amostragem devolve papel (255) e limiar 0.
+  const { lo, hi } = range3(d, width, height);
+  const near = dilate3(removed, width, height);
+  const at = (x, y) => {
+    if (x < 0 || y < 0 || x > width - 1 || y > height - 1) return 255;
+    const x0 = x | 0;
+    const y0 = y | 0;
+    const x1 = x0 + 1 < width ? x0 + 1 : width - 1;
+    const y1 = y0 + 1 < height ? y0 + 1 : height - 1;
+    const fx = x - x0;
+    const fy = y - y0;
+    return (d[y0 * width + x0] * (1 - fx) + d[y0 * width + x1] * fx) * (1 - fy) + (d[y1 * width + x0] * (1 - fx) + d[y1 * width + x1] * fx) * fy;
+  };
+  for (let y = 0; y < height; y++) {
+    const border = y === 0 || y === height - 1;
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if (removed[i] || (!ink[i] && near[i])) {
+        out[i] = 255;
+        continue;
+      }
+      if (!border && x > 0 && x < width - 1) {
+        if (lo[i] >= half) {
+          out[i] = 255;
+          continue;
+        }
+        if (hi[i] <= -half) {
+          out[i] = 0;
+          continue;
+        }
+      }
+      let covered = 0;
+      if (!border && x > 0 && x < width - 1) {
+        // Subpontos a ±¼ de pixel, dentro da imagem: interpolação com pesos fixos ¼ e ¾.
+        const up = i - width;
+        const dn = i + width;
+        const rowUpL = d[up - 1] * 0.25 + d[up] * 0.75;
+        const rowUpR = d[up] * 0.75 + d[up + 1] * 0.25;
+        const rowL = d[i - 1] * 0.25 + d[i] * 0.75;
+        const rowR = d[i] * 0.75 + d[i + 1] * 0.25;
+        const rowDnL = d[dn - 1] * 0.25 + d[dn] * 0.75;
+        const rowDnR = d[dn] * 0.75 + d[dn + 1] * 0.25;
+        covered =
+          step(rowUpL * 0.25 + rowL * 0.75, half, band) +
+          step(rowUpR * 0.25 + rowR * 0.75, half, band) +
+          step(rowL * 0.75 + rowDnL * 0.25, half, band) +
+          step(rowR * 0.75 + rowDnR * 0.25, half, band);
+      } else {
+        for (const sy of SUB) for (const sx of SUB) covered += smoothstep(-half, half, at(x + sx, y + sy));
+      }
+      out[i] = 255 * (covered / 4);
+    }
+  }
+}
+
+/** Mínimo e máximo na vizinhança 3×3 (bordas: só os vizinhos que existem). */
+function range3(data, width, height) {
+  const n = data.length;
+  const tlo = new Float32Array(n);
+  const thi = new Float32Array(n);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const i = row + x;
+      let a = data[i];
+      let b = a;
+      if (x > 0) {
+        const v = data[i - 1];
+        if (v < a) a = v;
+        if (v > b) b = v;
+      }
+      if (x < width - 1) {
+        const v = data[i + 1];
+        if (v < a) a = v;
+        if (v > b) b = v;
+      }
+      tlo[i] = a;
+      thi[i] = b;
+    }
+  }
+  const lo = new Float32Array(n);
+  const hi = new Float32Array(n);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const i = row + x;
+      let a = tlo[i];
+      let b = thi[i];
+      if (y > 0) {
+        if (tlo[i - width] < a) a = tlo[i - width];
+        if (thi[i - width] > b) b = thi[i - width];
+      }
+      if (y < height - 1) {
+        if (tlo[i + width] < a) a = tlo[i + width];
+        if (thi[i + width] > b) b = thi[i + width];
+      }
+      lo[i] = a;
+      hi[i] = b;
+    }
+  }
+  return { lo, hi };
+}
+
+/** Marca os pixels com algum vizinho 3×3 marcado. */
+function dilate3(mask, width, height) {
+  const out = new Uint8Array(mask.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!mask[y * width + x]) continue;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (nx >= 0 && nx < width) out[ny * width + nx] = 1;
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /** Decisão simples, sem histerese: escuro abaixo do limiar. */
@@ -188,6 +303,14 @@ function percentiles(gray, ...qs) {
     for (let v = 0; v < 256; v++) if ((acc += hist[v]) >= target) return v;
     return 255;
   });
+}
+
+/** smoothstep(−half, half, v), escrito por extenso para o laço quente. */
+function step(v, half, band) {
+  const t = (v + half) / band;
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return t * t * (3 - 2 * t);
 }
 
 function smoothstep(a, b, v) {

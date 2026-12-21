@@ -75,7 +75,7 @@ test('alinha sozinho a página anterior e apaga a tinta que atravessou', () => {
   const auto = aligner.autoAlignment();
   assert.ok(Math.abs(auto.dx * 4 + 14) <= 4 && Math.abs(auto.dy * 4 - 9) <= 4, `deslocamento achado: ${auto.dx * 4}, ${auto.dy * 4}`);
   const pipeline = new FilterPipeline(createDefaultRegistry());
-  const { raster } = pipeline.run(Raster.fromGray(W, H, front), ['verso'], { verso: { strength: 0.4, minConfidence: 0.1 } }, { backings: [resolved] });
+  const { raster } = pipeline.run(Raster.fromGray(W, H, front), ['verso'], { verso: { mode: 'separar', strength: 1, minConfidence: 0.1 } }, { backings: [resolved] });
   const before = PAPER - meanOn(front, bleedOnly);
   const after = PAPER - meanOn(raster.gray, bleedOnly);
   assert.ok(Math.abs(after) < before * 0.35, `sobra de tinta: antes ${before.toFixed(1)}, depois ${after.toFixed(1)}`);
@@ -154,8 +154,26 @@ test('tirar o verso: tinta só de trás volta ao papel; cruzada com a da frente,
   g[crossed] = 40; ink[crossed] = 60 / 0.55;               // vazamento sobre a escrita
   ink[wider] = 80 / 0.55;                                  // tinta de trás onde não vazou nada
   const f = new VersoFilter();
-  const out = f.apply(Raster.fromGray(W, H, g), f.defaults(), { backings: [{ ink, confidence: conf }], diagnostics: {} }).gray;
+  const out = f.apply(Raster.fromGray(W, H, g), { ...f.defaults(), mode: 'separar' }, { backings: [{ ink, confidence: conf }], diagnostics: {} }).gray;
   assert.ok(Math.abs(out[bleedOnly] - paper) < 6, `vazamento puro volta ao papel (${out[bleedOnly]})`);
   assert.ok(out[crossed] < 80, `a escrita da frente continua escura (${out[crossed]})`);
   assert.ok(out[wider] <= paper + 1, `não fica mais branco que o papel (${out[wider]})`);
+});
+
+test('destacar o verso (método da 1.5): a frente fica como estava e o vazamento clareia, até passar do papel', async () => {
+  const { VersoFilter } = await import('../../src/app/domain/filters/strategies/VersoFilter.js');
+  const { Raster } = await import('../../src/app/domain/imaging/Raster.js');
+  const W = 32, H = 32, paper = 200;
+  const g = new Float32Array(W * H).fill(paper);
+  const ink = new Float32Array(W * H);
+  const conf = new Float32Array(W * H).fill(1);
+  const front = 5 * W + 5, bleed = 10 * W + 10;
+  g[front] = 30;
+  g[bleed] = paper - 40; ink[bleed] = 100;
+  const f = new VersoFilter();
+  assert.equal(f.defaults().mode, 'destacar');
+  const out = f.apply(Raster.fromGray(W, H, g), f.defaults(), { backings: [{ ink, confidence: conf }], diagnostics: {} }).gray;
+  assert.equal(out[front], 30);
+  assert.ok(Math.abs(out[bleed] - (paper - 40 + 0.55 * 100)) < 1e-3, `soma 0,55 × a tinta de trás (${out[bleed]})`);
+  assert.ok(out[bleed] > paper);
 });
